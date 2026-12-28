@@ -6,21 +6,21 @@ import {
   sampleAlerts, sampleComments, sampleConversations, sampleFollows, sampleListings, samplePeople, samplePosts, sampleRequests, sampleReviews,
 } from './sample';
 import { isLive } from './supabase/config';
-import { db, myId } from './supabase/server';
+import { db, myAccount, myId } from './supabase/server';
 import type {
   Alert, BuyerRequest, Comment, FeedFilter, FeedPage, Listing, Person, Post, Profile, Rating, Review,
 } from './types';
 
 const PERSON = 'id, handle, name, is_checked, avatar';
-const PROFILE = `${PERSON}, about, area, phone, trades, followers, created_at`;
-const LISTING_BRIEF = 'id, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats';
+const PROFILE = `${PERSON}, about, area, has_phone, closed, trades, followers, created_at`;
+const LISTING_BRIEF = 'id, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats, condition';
 const LISTING = `${LISTING_BRIEF}, seller_id, status, created_at,
-  seller:profiles!listings_seller_id_fkey(${PERSON}, phone), post:posts!posts_listing_id_fkey(id)`;
+  seller:profiles!listings_seller_id_fkey(${PERSON}, has_phone), post:posts!posts_listing_id_fkey(id)`;
 const REQUEST_BRIEF = 'id, category, title, details, budget, area';
 const REQUEST = `${REQUEST_BRIEF}, buyer_id, status, created_at,
   buyer:profiles!requests_buyer_id_fkey(${PERSON}), post:posts!posts_request_id_fkey(id)`;
 const POST = `id, kind, body, photos, video, poster, takes, runs, status, likes, comments, created_at,
-  author:profiles!posts_author_id_fkey(${PERSON}, phone),
+  author:profiles!posts_author_id_fkey(${PERSON}, has_phone),
   listing:listings!posts_listing_id_fkey(${LISTING_BRIEF}), tagged:listings!posts_tagged_id_fkey(${LISTING_BRIEF}), request:requests!posts_request_id_fkey(${REQUEST_BRIEF})`;
 export const PAGE_SIZE = 18;
 
@@ -108,7 +108,7 @@ export async function sellersToFollow(size = 4): Promise<Profile[]> {
   const [id, followed] = await Promise.all([myId(), followedIds()]);
   const skip = id ? [...followed, id] : followed;
   if (!isLive) return samplePeople.filter((p) => p.trades.length && !skip.includes(p.id)).slice(0, size);
-  let query = (await db()).from('profiles').select(PROFILE).neq('trades', '{}');
+  let query = (await db()).from('profiles').select(PROFILE).neq('trades', '{}').eq('closed', false);
   if (skip.length) query = query.not('id', 'in', `(${skip.join(',')})`);
   return rows(await query.order('followers', { ascending: false }).order('id').limit(size));
 }
@@ -118,7 +118,7 @@ export async function findPeople(q: string, size = 6): Promise<Profile[]> {
   if (words.length < 2) return [];
   const handle = words.toLowerCase().replaceAll(' ', '-');
   if (!isLive) return samplePeople.filter((p) => p.name.toLowerCase().includes(words.toLowerCase()) || p.handle.includes(handle)).slice(0, size);
-  return rows(await (await db()).from('profiles').select(PROFILE).or(`name.ilike."%${words}%",handle.ilike."%${handle}%"`)
+  return rows(await (await db()).from('profiles').select(PROFILE).eq('closed', false).or(`name.ilike."%${words}%",handle.ilike."%${handle}%"`)
     .order('followers', { ascending: false }).limit(size));
 }
 
@@ -224,10 +224,9 @@ export const me = cache(async (): Promise<Profile | null> => {
   return rows(await (await db()).from('profiles').select(PROFILE).eq('id', id).maybeSingle());
 });
 
-export const isTeam = cache(async (): Promise<boolean> => {
-  if (!isLive || !(await myId())) return false;
-  return rows(await (await db()).rpc('is_team'));
-});
+/** 'needs_code' is a team member who hasn't used two-step sign-in, so the team tools stay locked. */
+export const teamAccess = async () => (await myAccount())?.team ?? 'no';
+export const isTeam = async () => (await teamAccess()) === 'yes';
 
 export async function getReviews(sellerId: string): Promise<Review[]> {
   if (!isLive) return sampleReviews[sellerId] ?? [];
@@ -330,7 +329,7 @@ export type Report = {
 };
 export async function openReports(): Promise<Report[]> {
   return rows(await (await db()).from('reports').select(`id, reason, details, created_at,
-    reporter:profiles!reports_reporter_id_fkey(${PERSON}), profile:profiles!reports_profile_id_fkey(${PERSON}),
+    reporter:profiles!reports_reporter_id_fkey(${PERSON}), profile:profiles!reports_profile_id_fkey(${PERSON}, closed),
     listing:listings!reports_listing_id_fkey(id, title), request:requests!reports_request_id_fkey(id, title),
     post:posts!reports_post_id_fkey(id, body),
     comment:comments!reports_comment_id_fkey(id, body, post_id, author:profiles!comments_author_id_fkey(${PERSON}))`)
@@ -338,9 +337,13 @@ export async function openReports(): Promise<Report[]> {
 }
 export type CheckRequest = { note: string; created_at: string; person: Person & { phone: string | null } };
 export async function openCheckRequests(): Promise<CheckRequest[]> {
-  return rows(await (await db()).from('check_requests')
-    .select(`note, created_at, person:profiles!check_requests_user_id_fkey(${PERSON}, phone)`)
-    .order('created_at').limit(100));
+  const client = await db();
+  const asked = rows(await client.from('check_requests')
+    .select(`note, created_at, person:profiles!check_requests_user_id_fkey(${PERSON}, has_phone)`)
+    .order('created_at').limit(100)) as unknown as { note: string; created_at: string; person: Person & { has_phone: boolean } }[];
+  return Promise.all(asked.map(async (a) => ({
+    ...a, person: { ...a.person, phone: a.person.has_phone ? (await client.rpc('phone_of', { person: a.person.id })).data as string | null : null },
+  })));
 }
 export async function askedForCheck(): Promise<boolean> {
   const id = await myId();

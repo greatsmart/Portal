@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { CATEGORIES, factsText, naira, priceText, timeAgo, type Category } from '@/lib/catalog';
 import { photoUrl } from '@/lib/supabase/config';
 import type { BuyerRequest, Listing } from '@/lib/types';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindIcon, factIcon } from './icons';
 import { Avatar, Checked, PersonName } from './person';
 import { SaveButton } from './reactions';
 
@@ -27,7 +27,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
         <p className="quiet place"><Icon name="pin" size={16} />{listing.area}</p>
         <div className="card-foot">
           {facts.length > 0 ? (
-            <><span className="fact"><Icon name={listing.seats ? 'seat' : 'bed'} size={17} />{facts[0]}</span>{facts[1] && <span className="fact"><Icon name="bath" size={17} />{facts[1]}</span>}</>
+            facts.slice(0, 2).map((fact) => <span key={fact} className="fact"><Icon name={factIcon(fact)} size={17} />{fact}</span>)
           ) : <span className="fact"><Avatar person={listing.seller} size="s" />{listing.seller.name}</span>}
         </div>
       </div>

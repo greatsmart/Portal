@@ -33,7 +33,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
           <h1>{heading}</h1>
           <form className="searchbar" action="/browse" role="search">
             <Icon name="search" />
-            <input name="q" type="search" defaultValue={params.q} placeholder="Search homes, cars, services or people" aria-label="Search" />
+            <input name="q" type="search" defaultValue={params.q} placeholder="Search homes, cars, gadgets or people" aria-label="Search" />
             {category && <input type="hidden" name="category" value={category} />}
             <button className="button">Search</button>
           </form>

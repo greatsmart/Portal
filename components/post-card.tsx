@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { CATEGORIES, count, factsText, naira, postPath, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
+import { CATEGORIES, count, factsText, naira, postPath, priceText, timeAgo } from '@/lib/catalog';
 import type { ListingBrief, Post, RequestBrief } from '@/lib/types';
 import { Clip } from './clip';
 import { Comments } from './comments';
 import { Gallery } from './gallery';
 import { Icon, KindIcon } from './icons';
+import { PhoneButtons } from './phone';
 import { Avatar, PersonName } from './person';
 import { LikeButton, SaveButton, ShareButton, useLike } from './reactions';
 import { Rich } from './rich';
@@ -114,7 +115,7 @@ export function PostCard({ post, first = false, open = false }: { post: Post; fi
             <MessageBox to={author.id} name={author.name} about={listing ? 'listing' : 'request'} id={(listing ?? request)!.id}
               signedIn={Boolean(viewer)} here={path} starter={listing ? askAbout(listing) : undefined} />
           </Sheet>
-          {listing && author.phone && <a className="button button-whatsapp" href={whatsappUrl(author.phone, askAbout(listing))} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {listing && author.has_phone && <PhoneButtons person={author.id} name={author.name} text={askAbout(listing)} />}
         </div>
       )}
 

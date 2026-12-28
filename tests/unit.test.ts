@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { canSplit, pieces, priceText, safePath, timeAgo, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
 import { clearDetails } from '../lib/video.ts';
+import { passwordProblem } from '../lib/password.ts';
+import { riskIn } from '../lib/risk.ts';
 
 test('phone numbers become international', () => {
   assert.equal(toPhone('0803 123 4567'), '+2348031234567');
@@ -64,4 +67,25 @@ test('video details are blanked without moving anything else', () => {
   assert.ok(!Buffer.from(file).includes(place));
   assert.ok(Buffer.from(file).subarray(-film.length).equals(film));
   assert.equal(clearDetails(new Uint8Array(Buffer.from('this is not a video file'))), false);
+});
+
+test('chat warns about codes and quick payment, and leaves normal messages alone', () => {
+  for (const bad of ['Send me the code you received', 'what is your OTP', 'Pay the inspection fee now before someone else takes it',
+    'Transfer to 0123456789 GTB', '012 345 6789 Opay', 'I accept gift cards', 'share your BVN']) assert.ok(riskIn(bad), bad);
+  for (const fine of ['Is it still available?', 'I can come today at 4', 'The price is ₦900,000 a year', 'Call me on 08031234567',
+    'You can pay after the inspection', 'The post code is not needed', 'The laptop has 8 GB memory']) assert.equal(riskIn(fine), null, fine);
+});
+
+test('weak and leaked passwords are refused', async (t) => {
+  const leaked = createHash('sha1').update('correct horse battery').digest('hex').toUpperCase();
+  let sent = '';
+  t.mock.method(globalThis, 'fetch', async (url: string) => { sent = url; return new Response(`${leaked.slice(5)}:12\r\n${'0'.repeat(35)}:0`); });
+  assert.ok(await passwordProblem('short'));
+  assert.ok(await passwordProblem('aaaaaaaaaaaa'));
+  assert.ok(await passwordProblem('chinedu2026', ['Chinedu Ok']));
+  assert.match((await passwordProblem('correct horse battery'))!, /leak/);
+  assert.ok(sent.endsWith(`/${leaked.slice(0, 5)}`), 'only five characters leave the server');
+  assert.equal(await passwordProblem('mango river lamp seven'), null);
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('down'); });
+  assert.equal(await passwordProblem('correct horse battery'), null);
 });

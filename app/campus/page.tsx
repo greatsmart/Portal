@@ -10,10 +10,11 @@ export default async function CampusPage({ searchParams }: PageProps<'/campus'>)
   const raw = (await searchParams).school;
   const school: Campus = isCampus(raw) ? raw : 'uniport';
   const campus = CAMPUSES[school];
-  const [rooms, shares, looking] = await Promise.all([
+  const [rooms, shares, looking, gadgets] = await Promise.all([
     findListings({ categories: ['homes_rent'], areas: campus.areas, sort: 'low' }, 12),
     findListings({ categories: ['roommates'], areas: campus.areas }, 8),
     findRequests({ category: 'roommates', areas: campus.areas }, 6),
+    findListings({ categories: ['gadgets', 'gadget_repair'] }, 4),
   ]);
   const areas = campus.areas.join(', ').replace(/, ([^,]*)$/, ' and $1');
   return (
@@ -41,6 +42,12 @@ export default async function CampusPage({ searchParams }: PageProps<'/campus'>)
           <div className="section-head"><h2>Places to rent, cheapest first</h2><Link href="/browse?category=homes_rent">See all homes</Link></div>
           {rooms.items.length ? <ListingGrid items={rooms.items} /> : <p className="empty">No places near {campus.name} yet. Check the other schools, or post a request.</p>}
         </section>
+        {gadgets.items.length > 0 && (
+          <section className="section">
+            <div className="section-head"><h2>Laptops, phones and repairs</h2><Link href="/browse?group=gadgets">See all gadgets</Link></div>
+            <ListingGrid items={gadgets.items} />
+          </section>
+        )}
       </div>
     </>
   );

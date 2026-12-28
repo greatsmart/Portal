@@ -1,11 +1,12 @@
 'use server';
 
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { REPORT_REASONS, isCategory, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
-import { isLive } from '@/lib/supabase/config';
-import { db, myId } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
+import { REPORT_REASONS, isCategory, isCondition, hasCondition, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
+import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { db, myAccount, myId, signInDoor } from '@/lib/supabase/server';
+import { passwordProblem } from '@/lib/password';
 import { findPeople, getComments, getFeed } from '@/lib/data';
 import type { Comment, FeedFilter, FeedPage, FormState, Person } from '@/lib/types';
 
@@ -23,11 +24,21 @@ function explain(error: { code?: string; hint?: string | null; message: string }
   return fail('That didn’t save. Check your connection and try again.');
 }
 
-async function siteUrl() {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  const h = await headers();
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
-  return `${h.get('x-forwarded-proto') ?? 'http'}://${host}`;
+/** Our own address, for links in emails. It never comes from the request, which a visitor could fake. */
+function siteUrl() {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return (process.env.NEXT_PUBLIC_SITE_URL || (host ? `https://${host}` : 'http://localhost:3000')).replace(/\/$/, '');
+}
+
+/** Checks the password of the person who is signed in, without starting a new sign-in for them. */
+async function isMyPassword(password: string): Promise<boolean> {
+  const { data } = await (await db()).auth.getClaims();
+  if (!data?.claims.email || !password) return false;
+  const { auth } = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await auth.signInWithPassword({ email: data.claims.email, password });
+  if (error) return false;
+  await auth.signOut({ scope: 'local' });
+  return true;
 }
 
 // Accounts --------------------------------------------------------------------
@@ -38,12 +49,13 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get('password') ?? '');
   const next = safePath(form.get('next'), '/account/profile');
   if (name.length < 2 || name.length > 60) return fail('Enter your name or business name, up to 60 characters.');
-  if (password.length < 8) return fail('Use a password of at least 8 characters.');
+  const problem = await passwordProblem(password, [name, text(form, 'email').split('@')[0]]);
+  if (problem) return fail(problem);
   if (form.get('agree') !== 'on') return fail('Tick the box to agree to the rules before you join.');
-  const { data, error } = await (await db()).auth.signUp({
+  const { data, error } = await (await signInDoor()).signUp({
     email: text(form, 'email'),
     password,
-    options: { data: { name }, emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
+    options: { data: { name }, emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) {
     if (error.code === 'user_already_exists') return fail('That email already has an account. Sign in instead.');
@@ -58,13 +70,18 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
-  const { error } = await (await db()).auth.signInWithPassword({
+  const door = await signInDoor();
+  const { error } = await door.signInWithPassword({
     email: text(form, 'email'), password: String(form.get('password') ?? ''),
   });
   if (error?.code === 'email_not_confirmed') return fail('Open the link in the email we sent you first, then sign in.');
+  if (error?.status === 429) return fail('Too many tries. Wait a few minutes, then try again.');
   if (error) return fail('That email and password don’t match an account.');
+  const next = safePath(form.get('next'));
   revalidatePath('/', 'layout');
-  redirect(safePath(form.get('next')));
+  const { data: level } = await door.mfa.getAuthenticatorAssuranceLevel();
+  if (level?.nextLevel === 'aal2' && level.currentLevel !== 'aal2') redirect(`/sign-in/code?next=${encodeURIComponent(next)}`);
+  redirect(next);
 }
 
 export async function signOut() {
@@ -75,22 +92,101 @@ export async function signOut() {
 
 export async function sendReset(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
-  await (await db()).auth.resetPasswordForEmail(text(form, 'email'), {
-    redirectTo: `${await siteUrl()}/auth/callback?next=/account/password`,
+  await (await signInDoor()).resetPasswordForEmail(text(form, 'email'), {
+    redirectTo: `${siteUrl()}/auth/callback?next=/account/password`,
   });
   // The same answer either way, so this form can't be used to find out who has an account.
   return done('If that email has an account, a link to set a new password is on its way.');
+}
+
+/** True when the person just came in through a link we emailed, because they forgot their password. */
+export async function cameFromReset(): Promise<boolean> {
+  if (!isLive) return false;
+  const { data } = await (await db()).auth.getClaims();
+  const ways = (data?.claims.amr ?? []) as { method: string; timestamp: number }[];
+  return ways.some((way) => way.method === 'recovery' && way.timestamp > Date.now() / 1000 - 900);
 }
 
 export async function setPassword(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
   if (!(await myId())) return SIGN_IN;
   const password = String(form.get('password') ?? '');
-  if (password.length < 8) return fail('Use a password of at least 8 characters.');
-  const { error } = await (await db()).auth.updateUser({ password });
+  const current = String(form.get('current') ?? '');
+  const client = await db();
+  const { data } = await client.auth.getClaims();
+  const problem = await passwordProblem(password, [data?.claims.email?.split('@')[0] ?? '']);
+  if (problem) return fail(problem);
+  if (!(await cameFromReset()) && !(await isMyPassword(current))) return fail('Your current password isn’t right.');
+  const { error } = await client.auth.updateUser({ password, ...(current && { current_password: current }) });
   if (error?.code === 'same_password') return fail('That is already your password. Choose a different one.');
   if (error) return fail('We couldn’t change the password. Ask for a new link and try again.');
-  return done('Password changed.');
+  await client.auth.signOut({ scope: 'others' });
+  return done('Password changed. Every other phone and computer has been signed out.');
+}
+
+export async function signOutOthers(_: FormState, __: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { error } = await (await db()).auth.signOut({ scope: 'others' });
+  return error ? fail('That didn’t work. Try again.') : done('Done. Only this device is still signed in.');
+}
+
+// Two-step sign-in -------------------------------------------------------------------
+
+const code = (form: FormData) => text(form, 'code').replace(/\D/g, '');
+const WRONG_CODE = 'That code isn’t right. Codes change every 30 seconds, so try the newest one.';
+
+/** The picture and the key that connect an authenticator app. */
+export async function startTwoStep(): Promise<{ error?: string; id?: string; picture?: string; key?: string }> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { mfa } = (await db()).auth;
+  const { data: factors } = await mfa.listFactors();
+  for (const factor of factors?.all ?? []) if (factor.status === 'unverified') await mfa.unenroll({ factorId: factor.id });
+  const { data, error } = await mfa.enroll({ factorType: 'totp', issuer: 'Portal', friendlyName: 'Authenticator app' });
+  if (error) return { error: 'We couldn’t start. Wait a minute and try again.' };
+  return { id: data.id, picture: data.totp.qr_code, key: data.totp.secret };
+}
+
+export async function finishTwoStep(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { auth } = await db();
+  const { error } = await auth.mfa.challengeAndVerify({ factorId: text(form, 'factor'), code: code(form) });
+  if (error) return fail(WRONG_CODE);
+  await auth.signOut({ scope: 'others' });
+  revalidatePath('/', 'layout');
+  redirect('/account/security?on=1');
+}
+
+export async function enterCode(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myAccount())) return SIGN_IN;
+  const { mfa } = await signInDoor();
+  const { data } = await mfa.listFactors();
+  const factor = data?.totp[0];
+  if (!factor) return SIGN_IN;
+  const { error } = await mfa.challengeAndVerify({ factorId: factor.id, code: code(form) });
+  if (error?.status === 429) return fail('Too many tries. Wait a few minutes, then try again.');
+  if (error) return fail(WRONG_CODE);
+  revalidatePath('/', 'layout');
+  redirect(safePath(form.get('next')));
+}
+
+export async function stopTwoStep(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { auth } = await db();
+  const { data } = await auth.mfa.listFactors();
+  const factor = data?.totp[0];
+  if (!factor) return done('Two-step sign-in is already off.');
+  const { error } = await auth.mfa.challengeAndVerify({ factorId: factor.id, code: code(form) });
+  if (error) return fail(WRONG_CODE);
+  const removed = await auth.mfa.unenroll({ factorId: factor.id });
+  if (removed.error) return fail('That didn’t work. Try again.');
+  await auth.refreshSession();
+  revalidatePath('/', 'layout');
+  redirect('/account/security');
 }
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
@@ -115,6 +211,7 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
   const { error } = await client.from('profiles')
     .update({ name, handle, about, area: text(form, 'area').slice(0, 60), phone, trades, avatar }).eq('id', id);
   if (error?.code === '23505') return fail('Someone already uses that Portal address. Try another.');
+  if (error?.hint === 'reserved_name') return fail('That name or address isn’t allowed. Leave out “Portal”, tick marks and unusual letters.');
   if (error) return explain(error);
   const old = before.data?.avatar as string | null | undefined;
   if (old && old !== avatar) await client.storage.from('photos').remove([old]);
@@ -136,6 +233,7 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   const id = await myId();
   if (!id) return SIGN_IN;
   if (text(form, 'confirm').toLowerCase() !== 'delete') return fail('Type the word delete to confirm.');
+  if (!(await isMyPassword(String(form.get('password') ?? '')))) return fail('That password isn’t right.');
   const client = await db();
   for (const bucket of ['photos', 'videos']) {
     const files = client.storage.from(bucket);
@@ -154,6 +252,32 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   redirect('/?left=1');
 }
 
+/** A one-time ticket for sending one file to the person's own folder. */
+export async function openUpload(bucket: string, type: string): Promise<{ error?: string; path?: string; token?: string }> {
+  if (!isLive) return PREVIEW;
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  const kinds: Record<string, Record<string, string>> = {
+    photos: { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' },
+    videos: { 'video/mp4': 'mp4', 'video/quicktime': 'mov' },
+  };
+  const ending = Object.hasOwn(kinds, bucket) && Object.hasOwn(kinds[bucket], type) ? kinds[bucket][type] : null;
+  if (!ending) return { error: 'We can’t use that kind of file.' };
+  const { data, error } = await (await db()).storage.from(bucket).createSignedUploadUrl(`${me}/${crypto.randomUUID()}.${ending}`);
+  return error ? { error: 'You can’t add more files right now. Try again tomorrow.' } : { path: data.path, token: data.token };
+}
+
+/** One person's phone number, for members only. The database counts how many each member opens. */
+export async function showPhone(person: string): Promise<{ error?: string; phone?: string }> {
+  if (!isLive) return { error: 'Phone numbers show here when Portal launches.' };
+  if (!(await myId())) return SIGN_IN;
+  if (!isId(person)) return { error: 'That person is no longer on Portal.' };
+  const { data, error } = await (await db()).rpc('phone_of', { person });
+  if (error?.hint === 'too_many') return { error: 'You have opened many numbers today. Send a message instead, or come back tomorrow.' };
+  if (error || !data) return { error: 'This number isn’t available. Send a message instead.' };
+  return { phone: data };
+}
+
 // Listings and requests -----------------------------------------------------------
 
 export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
@@ -170,12 +294,13 @@ export async function saveListing(_: FormState, form: FormData): Promise<FormSta
   if (area.length < 2 || area.length > 60) return fail('Choose the area.');
   if (description.length < 20 || description.length > 3000) return fail('Describe it in 20 to 3,000 characters.');
   const facts = { beds: toCount(text(form, 'beds')), baths: toCount(text(form, 'baths')), seats: toCount(text(form, 'seats')) };
+  const condition = hasCondition(category) && isCondition(form.get('condition')) ? form.get('condition') : null;
   if (Object.values(facts).some(Number.isNaN)) return fail('Write bedrooms, bathrooms and seats as numbers, like 3.');
   if (!isLive) return PREVIEW;
   const me = await myId();
   if (!me) return SIGN_IN;
   const photos = form.getAll('photos').map(String).filter((p) => p.startsWith(`${me}/`)).slice(0, 8);
-  const values = { category, title, description, price, price_unit: unit, area, photos, ...facts };
+  const values = { category, title, description, price, price_unit: unit, area, photos, condition, ...facts };
   const client = await db();
   const id = text(form, 'id');
   let saved: string;
@@ -336,7 +461,7 @@ export async function setFollow(seller_id: string, on: boolean): Promise<FormSta
 }
 
 export const moreFeed = async (filter: FeedFilter, before: string): Promise<FeedPage> =>
-  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), reels: Boolean(filter.reels), topic: toTopic(filter.topic), author: filter.author }, before);
+  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), reels: Boolean(filter.reels), topic: toTopic(filter.topic), author: filter.author && isId(filter.author) ? filter.author : undefined }, new Date(before).toISOString());
 export const loadComments = async (post: string): Promise<Comment[]> => getComments(post);
 
 export async function addComment(post_id: string, input: string): Promise<{ error?: string; id?: string }> {

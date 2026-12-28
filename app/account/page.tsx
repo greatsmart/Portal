@@ -5,7 +5,7 @@ import { ListingGrid, RequestList } from '@/components/posts';
 import { Avatar } from '@/components/person';
 import { isLive } from '@/lib/supabase/config';
 import { plural } from '@/lib/catalog';
-import { findRequests, isTeam, listingsBy, requestsBy } from '@/lib/data';
+import { findRequests, listingsBy, requestsBy, teamAccess } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
 
 export const metadata: Metadata = { title: 'Your account' };
@@ -14,7 +14,7 @@ export default async function Account() {
   const person = await requireMe('/account');
   const [listings, requests, matching, team] = await Promise.all([
     listingsBy(person.id, true), requestsBy(person.id),
-    person.trades.length ? findRequests({ categories: person.trades }, 5) : null, isTeam(),
+    person.trades.length ? findRequests({ categories: person.trades }, 5) : null, teamAccess(),
   ]);
   const helpful = matching?.items.filter((r) => r.buyer_id !== person.id) ?? [];
   return (
@@ -28,8 +28,8 @@ export default async function Account() {
         <Link href="/account/profile">Edit profile</Link>
         <Link href="/saved">Saved</Link>
         <Link href="/messages">Messages</Link>
-        <Link href="/account/password">Change password</Link>
-        {team && <Link href="/team">Portal team</Link>}
+        <Link href="/account/security">Sign-in and security</Link>
+        {team !== 'no' && <Link href="/team">Portal team</Link>}
       </nav>
       {helpful.length > 0 && <section className="section"><h2>Requests you could help with</h2><RequestList items={helpful} /></section>}
       <section className="section">

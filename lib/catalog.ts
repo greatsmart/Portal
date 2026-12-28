@@ -1,5 +1,6 @@
 export type Category =
-  | 'homes_rent' | 'roommates' | 'homes_sale' | 'land' | 'car_hire' | 'home_repair' | 'ac_equipment' | 'car_repair';
+  | 'homes_rent' | 'roommates' | 'homes_sale' | 'land' | 'car_hire' | 'home_repair' | 'ac_equipment' | 'gadgets' | 'gadget_repair'
+  | 'car_repair';
 export type PriceUnit = 'total' | 'year' | 'month' | 'day' | 'job';
 
 type CategoryInfo = { name: string; tag: string; unit: PriceUnit; property: boolean; advice: string };
@@ -26,20 +27,36 @@ export const CATEGORIES: Record<Category, CategoryInfo> = {
     name: 'AC and equipment', tag: 'AC and equipment', unit: 'total', property: false,
     advice: 'Ask to see the unit running, and get a receipt that names the model.',
   },
+  gadgets: {
+    name: 'Gadgets and electronics', tag: 'Gadgets', unit: 'total', property: false,
+    advice: 'Test it before you pay, and get a receipt with the seller’s name. For a phone, dial *#06#, check that the number matches the box, and make sure the last owner has signed out.',
+  },
+  gadget_repair: {
+    name: 'Gadget repairs', tag: 'Gadget repairs', unit: 'job', property: false,
+    advice: 'Back up your files and sign out of your accounts first. Agree the price in a message, and test the device before you pay the balance.',
+  },
   car_repair: { name: 'Car repairs', tag: 'Car repairs', unit: 'job', property: false, advice: REPAIR_ADVICE },
 };
 export const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[];
 export const isCategory = (value: unknown): value is Category =>
   typeof value === 'string' && Object.hasOwn(CATEGORIES, value);
 
-/** The three tabs of the home page search. */
+/** The tabs of the home page search. */
 export const GROUPS = {
   homes: { name: 'Homes and land', any: 'Any kind', categories: ['homes_rent', 'roommates', 'homes_sale', 'land'] },
   cars: { name: 'Cars', any: 'Any car', categories: ['car_hire'] },
-  services: { name: 'Services', any: 'Any service', categories: ['home_repair', 'ac_equipment', 'car_repair'] },
+  gadgets: { name: 'Gadgets', any: 'Any gadget', categories: ['gadgets', 'gadget_repair'] },
+  services: { name: 'Services', any: 'Any service', categories: ['home_repair', 'ac_equipment', 'gadget_repair', 'car_repair'] },
 } satisfies Record<string, { name: string; any: string; categories: Category[] }>;
 export type Group = keyof typeof GROUPS;
 export const isGroup = (value: unknown): value is Group => typeof value === 'string' && Object.hasOwn(GROUPS, value);
+
+/** The words people in Nigeria use for how used something is. */
+export const CONDITIONS = { new: 'Brand new', foreign_used: 'Foreign used', local_used: 'Nigerian used' } as const;
+export type Condition = keyof typeof CONDITIONS;
+export const isCondition = (value: unknown): value is Condition => typeof value === 'string' && Object.hasOwn(CONDITIONS, value);
+/** Things people buy, where the condition matters. */
+export const hasCondition = (category: string) => category === 'gadgets' || category === 'ac_equipment';
 
 export const UNITS: Record<PriceUnit, { name: string; after: string }> = {
   total: { name: 'in total', after: '' },
@@ -69,7 +86,7 @@ export const isCampus = (value: unknown): value is Campus => typeof value === 's
 export const REPORT_REASONS = {
   scam: 'It looks like a scam',
   wrong_details: 'The details are wrong',
-  not_theirs: 'It isn’t theirs to sell or rent',
+  not_theirs: 'It isn’t theirs, or it may be stolen',
   rude: 'Rude or threatening behaviour',
   other: 'Something else',
 } as const;
@@ -88,8 +105,9 @@ export function priceText(price: number | null, unit: PriceUnit) {
 export const canSplit = (l: { category: Category; price: number | null }) =>
   l.price !== null && (l.category === 'homes_rent' || l.category === 'roommates');
 
-export function factsText(f: { beds: number | null; baths: number | null; seats: number | null }): string[] {
+export function factsText(f: { beds: number | null; baths: number | null; seats: number | null; condition: Condition | null }): string[] {
   return [
+    f.condition && CONDITIONS[f.condition],
     f.beds && plural(f.beds, 'bedroom'), f.baths && plural(f.baths, 'bathroom'), f.seats && plural(f.seats, 'seat'),
   ].filter((fact): fact is string => Boolean(fact));
 }

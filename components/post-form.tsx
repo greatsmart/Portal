@@ -12,7 +12,7 @@ export function PostForm({ userId, listings }: { userId: string; listings: { id:
   const [video, setVideo] = useState(false);
   return (
     <ActionForm action={savePost} className="stack">
-      <VideoPicker userId={userId} onChange={setVideo} />
+      <VideoPicker onChange={setVideo} />
       <label className="field">
         <span className="label">Say something about it</span>
         <span className="hint">Tag people with @ and topics with #.</span>

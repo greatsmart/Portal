@@ -1,6 +1,6 @@
 # Portal
 
-A place for people in Port Harcourt to find, offer and ask for homes, cars and the services that look after them.
+A place for people in Port Harcourt to find, offer and ask for homes, cars, gadgets and the services that look after them.
 
 Buyers and sellers deal with each other directly. Portal does not handle payments.
 
@@ -13,8 +13,18 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Listings** with photos, prices, areas, search and filters. A listing without a photo shows a coloured picture for its kind.
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.
-- **Messages** on the site, plus WhatsApp and Call buttons for sellers who add a phone number.
-- **Safety:** reviews only after both people have written to each other, blocking, reports, and a `/team` page to deal with reports and give badges.
+- **Messages** on the site, plus WhatsApp and Call for sellers who add a phone number. Members open a number one at a time, up to 40 people a day.
+- **Safety:** reviews only after both people have written to each other, blocking, reports, and and a `/team` page to deal with reports, give badges and close accounts. Chat warns about messages that ask for codes or quick payment.
+
+## Security
+
+- **Access rules are in the database** (`supabase/migrations/`), so they hold even when someone skips the site and talks to the database directly. A request counts only while its session still exists and, for people with two-step sign-in, after the code.
+- **Accounts:** two-step sign-in with an authenticator app, passwords of 10 or more characters checked against known leaks, the current password to change it, and “Sign out everywhere else”.
+- **The team page needs two-step sign-in**, and every team action is written to `private.team_log`.
+- **The browser** never holds the sign-in where a script could read it, and runs only scripts that carry the code `proxy.ts` makes for each page.
+- **Limits** on posts, comments, messages, uploads, reports and phone numbers are counted in the database. Deleting a post doesn’t give the slot back.
+
+If a member loses their authenticator, confirm who they are in person or on a call, then remove the factor under Authentication, Users in Supabase.
 
 ## Preview and live
 
@@ -29,11 +39,15 @@ Without a database the site runs as a **preview**: sample people and posts from 
 1. Create a Supabase project and run `supabase/migrations/` on it (`pnpm exec supabase link`, then `pnpm exec supabase db push`).
 2. In Supabase, under Authentication:
    - set the site URL, and allow `https://<your site>/auth/callback**` as a redirect address;
-   - keep email confirmation on, and set the minimum password length to 8;
+   - keep email confirmation on, set the minimum password length to 10, and require the current password for a change;
+   - turn on two-step sign-in with an authenticator app (TOTP);
+   - turn on “IP address forwarding” under Rate Limits. It needs `SUPABASE_SECRET_KEY` in Vercel. Without both, all visitors share one sign-in limit;
+   - on the Pro plan, turn on leaked password protection;
    - connect an email service. The built-in one sends only a few emails an hour.
-3. In Vercel, set the three variables from `.env.example`, then redeploy.
+3. In Vercel, set the variables from `.env.example`, then redeploy.
 4. Join on the site, then make yourself part of the team in the Supabase SQL editor:
    `insert into private.admins select id from auth.users where email = 'you@example.com';`
+   Then turn on two-step sign-in in your account. The team page stays closed until you do. Turn it on for Supabase, Vercel and GitHub too
 5. Have a lawyer review `/terms` and `/privacy`, then remove the draft notes.
 
 ## Work on it

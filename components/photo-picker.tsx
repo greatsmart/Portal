@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { browserDb } from '@/lib/supabase/browser';
 import { isLive, photoUrl } from '@/lib/supabase/config';
+import { upload } from '@/lib/upload';
 
 /** Shrinks a phone photo before upload. Redrawing it also removes the location stored inside the file. */
 async function shrink(file: File): Promise<Blob> {
@@ -34,10 +34,7 @@ export function PhotoPicker({ userId, initial = [], name = 'photos', max = 8, la
     setBusy(chosen.length);
     for (const file of chosen) {
       try {
-        const blob = await shrink(file);
-        const path = `${userId}/${crypto.randomUUID()}.${blob.type === 'image/webp' ? 'webp' : 'png'}`;
-        const { error: failed } = await browserDb().storage.from('photos').upload(path, blob, { contentType: blob.type });
-        if (failed) throw failed;
+        const path = await upload('photos', await shrink(file));
         setPhotos((now) => [...now, path]);
       } catch {
         setError(`${file.name} couldn’t be added. Try a JPG or PNG photo.`);

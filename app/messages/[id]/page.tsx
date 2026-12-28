@@ -3,10 +3,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sendMessage } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
+import { Icon } from '@/components/icons';
 import { KeepFresh } from '@/components/live';
 import { Avatar, PersonName } from '@/components/person';
 import { timeAgo } from '@/lib/catalog';
+import { ReportBox } from '@/components/tools';
 import { getConversation, getMessages } from '@/lib/data';
+import { riskIn } from '@/lib/risk';
 import { requireMe } from '@/lib/guard';
 
 export const metadata: Metadata = { title: 'Conversation' };
@@ -25,11 +28,14 @@ export default async function ConversationPage({ params }: PageProps<'/messages/
       <ol className="chat">
         {messages.map((m) => {
           const about = m.listing ? { href: `/listing/${m.listing.id}`, title: m.listing.title } : m.request ? { href: `/requests/${m.request.id}`, title: m.request.title } : null;
+          const mine = m.sender_id === person.id;
+          const risk = mine ? null : riskIn(m.body);
           return (
             <li key={m.id} className={m.sender_id === person.id ? 'mine' : undefined}>
               <span className="sr">{m.sender_id === person.id ? 'You' : conversation.other.name}:</span>
               {about && <p className="about">About <Link href={about.href}>{about.title}</Link></p>}
               <p className="body">{m.body}</p>
+              {risk && <p className="risk"><Icon name="shield" size={18} /><span>{risk} <a href="#report">Report</a></span></p>}
               <time dateTime={m.created_at}>{timeAgo(m.created_at)}</time>
             </li>
           );
@@ -40,6 +46,7 @@ export default async function ConversationPage({ params }: PageProps<'/messages/
         <label className="field"><span className="sr">Your message</span><textarea name="body" rows={2} maxLength={2000} required placeholder="Write a message" /></label>
         <Submit>Send message</Submit>
       </ActionForm>
+      <div id="report"><ReportBox kind="profile" target={conversation.other.id} /></div>
       <div id="newest" />
       <KeepFresh conversation={id} newest={messages.at(-1)?.id ?? 0} />
     </div>

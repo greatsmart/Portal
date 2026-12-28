@@ -21,6 +21,7 @@ const SHAPES = {
   bed: <><path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6" /><circle cx="6.500" cy="12" r="1.800" /></>,
   bath: <><path d="M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" /><path d="M6 12V6a2.500 2.500 0 0 1 5 0M7 19l-1 2M17 19l1 2" /></>,
   seat: <><circle cx="9" cy="7.500" r="3.500" /><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18.500 14a6.500 6.500 0 0 1 3 6" /></>,
+  shield: <><path d="M12 3 4.500 6v5.500c0 4.700 3.200 8 7.500 9.500 4.300-1.500 7.500-4.800 7.500-9.500V6z" /><path d="m8.800 11.800 2.300 2.300 4.200-4.400" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
   phone: <path d="M5 3.500h4l1.500 5-2.300 1.700a12 12 0 0 0 5.600 5.600l1.700-2.300 5 1.500v4c0 1-.8 1.500-1.500 1.500C10.500 20.500 3.500 13.500 3.500 5c0-.7.500-1.500 1.500-1.500z" />,
@@ -49,6 +50,8 @@ const KINDS: Record<Category, React.ReactNode> = {
   car_hire: <><path d="M5 42V32l8-3 7-12h22l9 12 8 3v10z" /><circle cx="18" cy="43" r="6" /><circle cx="46" cy="43" r="6" /><path d="M31 17v12M15 29h35" /></>,
   home_repair: <><path d="M12 10h26v13H12z" /><path d="M38 16h10v14H28v8" /><path d="M24 38h8v17h-8z" /></>,
   ac_equipment: <><path d="M5 12h54v20H5z" /><path d="M11 26h42M48 18h4" /><path d="M18 39c-4 5 4 8 0 14M32 39c-4 5 4 8 0 14M46 39c-4 5 4 8 0 14" /></>,
+  gadgets: <><rect x="6" y="10" width="38" height="28" rx="3" /><path d="M3 48h30" /><rect x="40" y="22" width="19" height="33" rx="4" fill="none" /><path d="M48 48h3" /></>,
+  gadget_repair: <><rect x="8" y="6" width="28" height="50" rx="5" /><path d="M18 48h8M24 12l-5 9 7 4-5 9" /><path d="M58 26a9 9 0 0 1-12 9L44 56M40 26a9 9 0 0 1 8-9v8l5 3 5-2" /></>,
   car_repair: <><path d="M43 8a13 13 0 0 0-15 17L8 45a7 7 0 0 0 10 10l20-20A13 13 0 0 0 55 20l-8 8-8-3-3-8z" /></>,
 };
 
@@ -57,3 +60,7 @@ export const KindIcon = ({ category, size = 28 }: { category: Category; size?: n
     {KINDS[category]}
   </svg>
 );
+
+/** The picture that goes with a fact such as “3 bedrooms”. */
+export const factIcon = (fact: string) =>
+  /bedroom/.test(fact) ? 'bed' : /bathroom/.test(fact) ? 'bath' : /seat/.test(fact) ? 'seat' : 'tag';

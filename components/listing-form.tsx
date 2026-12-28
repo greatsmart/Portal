@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { saveListing } from '@/app/actions';
-import { UNITS, isCategory } from '@/lib/catalog';
+import { CONDITIONS, UNITS, hasCondition, isCategory } from '@/lib/catalog';
 import type { Listing } from '@/lib/types';
 import { AreaSelect, CategorySelect } from './fields';
 import { ActionForm, Submit } from './form';
@@ -39,6 +39,15 @@ export function ListingForm({ userId, listing }: { userId: string | null; listin
         </div>
       )}
       {category === 'car_hire' && <label className="field"><span className="label">Seats</span><input name="seats" inputMode="numeric" maxLength={2} defaultValue={listing?.seats ?? ''} /></label>}
+      {hasCondition(category) && (
+        <label className="field">
+          <span className="label">Condition</span>
+          <select name="condition" defaultValue={listing?.condition ?? ''}>
+            <option value="">It’s a service, or not sure</option>
+            {Object.entries(CONDITIONS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>
+      )}
       <label className="field"><span className="label">Area</span><AreaSelect value={listing?.area} /></label>
       <label className="field">
         <span className="label">Description</span>

@@ -6,16 +6,17 @@ import { PhotoPicker } from '@/components/photo-picker';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/catalog';
 import { askedForCheck } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
+import { myAccount } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Edit profile' };
 
 export default async function EditProfile() {
   const person = await requireMe('/account/profile');
-  const asked = await askedForCheck();
+  const [asked, account] = await Promise.all([askedForCheck(), myAccount()]);
   return (
     <div className="narrow page">
       <h1>Your profile</h1>
-      <p className="lead">This is the page people see when you say “find me on Portal”.</p>
+      <p className="lead">This is the page people see when you say “find me on Portal”. {person.is_checked && 'Changing your name removes the Checked badge until we check again.'}</p>
       <ActionForm action={saveProfile} className="stack">
         <PhotoPicker userId={person.id} initial={person.avatar ? [person.avatar] : []} name="avatar" max={1} label="Your picture" hint="Your face or your logo. A square picture works best." />
         <label className="field"><span className="label">Name or business name</span><input name="name" required minLength={2} maxLength={60} defaultValue={person.name} /></label>
@@ -29,7 +30,7 @@ export default async function EditProfile() {
         </fieldset>
         <label className="field"><span className="label">Area</span><AreaSelect any="Not set" value={person.area} /></label>
         <label className="field"><span className="label">About you</span><textarea name="about" rows={5} maxLength={600} defaultValue={person.about} /></label>
-        <label className="field"><span className="label">Phone number</span><span className="hint">Optional. Anyone can see it, and it adds WhatsApp and Call buttons to your page and listings.</span><input name="phone" type="tel" autoComplete="tel" defaultValue={person.phone ?? ''} /></label>
+        <label className="field"><span className="label">Phone number</span><span className="hint">Optional. Only signed-in members can open it, one at a time, to call you or write on WhatsApp.</span><input name="phone" type="tel" autoComplete="tel" defaultValue={account?.phone ?? ''} /></label>
         <Submit>Save profile</Submit>
       </ActionForm>
       <section className="section">
@@ -50,6 +51,7 @@ export default async function EditProfile() {
           <summary>Delete my account</summary>
           <ActionForm action={deleteAccount} className="stack">
             <p>This deletes your profile, posts, listings, photos, requests, comments, reviews and all your conversations. It can’t be undone.</p>
+            <label className="field"><span className="label">Your password</span><input name="password" type="password" autoComplete="current-password" required /></label>
             <label className="field"><span className="label">Type “delete” to confirm</span><input name="confirm" autoComplete="off" required /></label>
             <Submit className="button button-stop">Delete my account</Submit>
           </ActionForm>

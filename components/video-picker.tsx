@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { browserDb } from '@/lib/supabase/browser';
 import { isLive } from '@/lib/supabase/config';
+import { upload } from '@/lib/upload';
 import { clearDetails } from '@/lib/video';
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -36,7 +36,7 @@ async function look(url: string): Promise<{ cover: Blob }> {
   return { cover };
 }
 
-export function VideoPicker({ userId, onChange }: { userId: string; onChange: (has: boolean) => void }) {
+export function VideoPicker({ onChange }: { onChange: (has: boolean) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useState('');
   const [paths, setPaths] = useState<{ video: string; poster: string } | null>(null);
@@ -59,17 +59,9 @@ export function VideoPicker({ userId, onChange }: { userId: string; onChange: (h
       if (isLive) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (!clearDetails(bytes)) throw new Refused('That isn’t an MP4 or MOV video. Try one from your phone’s gallery.');
-        const name = `${userId}/${crypto.randomUUID()}`;
         const type = /quicktime|\.mov$/i.test(`${file.type} ${file.name}`) ? 'video/quicktime' : 'video/mp4';
-        const picture = `${name}.${cover.type === 'image/webp' ? 'webp' : 'png'}`;
-        const video = `${name}.${type === 'video/mp4' ? 'mp4' : 'mov'}`;
-        const storage = browserDb().storage;
-        const sent = await Promise.all([
-          storage.from('photos').upload(picture, cover, { contentType: cover.type }),
-          storage.from('videos').upload(video, new Blob([bytes], { type }), { contentType: type }),
-        ]);
-        if (sent.some((s) => s.error)) throw new Refused('The video didn’t upload. Check your connection and try again.');
-        setPaths({ video, poster: picture });
+        const [poster, video] = await Promise.all([upload('photos', cover), upload('videos', new Blob([bytes], { type }))]);
+        setPaths({ video, poster });
       }
       setShown(url);
       onChange(true);

@@ -1,10 +1,10 @@
-import type { Category, PriceUnit } from './catalog';
+import type { Category, Condition, PriceUnit } from './catalog';
 
 export type Person = { id: string; handle: string; name: string; is_checked: boolean; avatar: string | null };
 export type Profile = Person & {
-  about: string; area: string; phone: string | null; trades: Category[]; followers: number; created_at: string;
+  about: string; area: string; has_phone: boolean; closed: boolean; trades: Category[]; followers: number; created_at: string;
 };
-export type Facts = { beds: number | null; baths: number | null; seats: number | null };
+export type Facts = { beds: number | null; baths: number | null; seats: number | null; condition: Condition | null };
 /** What a card needs to know about a listing. */
 export type ListingBrief = Facts & {
   id: string; category: Category; title: string; description: string; price: number | null; price_unit: PriceUnit;
@@ -12,7 +12,7 @@ export type ListingBrief = Facts & {
 };
 export type Listing = ListingBrief & {
   seller_id: string; status: 'active' | 'taken' | 'hidden'; created_at: string;
-  seller: Person & { phone: string | null };
+  seller: Person & { has_phone: boolean };
   post: { id: string } | null; saved?: boolean;
 };
 export type RequestBrief = {
@@ -25,7 +25,7 @@ export type BuyerRequest = RequestBrief & {
 export type Post = {
   id: string; kind: 'update' | 'listing' | 'request'; body: string; photos: string[];
   status: 'live' | 'done' | 'hidden'; likes: number; comments: number; created_at: string;
-  author: Person & { phone: string | null }; listing: ListingBrief | null; request: RequestBrief | null;
+  author: Person & { has_phone: boolean }; listing: ListingBrief | null; request: RequestBrief | null;
   liked: boolean; saved: boolean;
   /** A post with a video is a reel. Its `tagged` listing is what the video shows. */
   video: string | null; poster: string | null; tagged: ListingBrief | null;

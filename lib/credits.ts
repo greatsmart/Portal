@@ -17,4 +17,9 @@ export const CREDITS = [
   { file: "engine", title: "What is this perversion? ;)", by: "Funk Dooby", url: "https://www.flickr.com/photos/funkdooby/14283592393" },
   { file: "workshop", title: "the workshop", by: "Dean+Barb", url: "https://www.flickr.com/photos/barbanddean/294590059" },
   { file: "flood", title: "Corolla", by: "Efren Rodriguez", url: "https://www.flickr.com/photos/paperstainer/6186616950/" },
+  { file: "laptop", title: "MacBook Air", by: "Dudu Pontes", url: "https://www.flickr.com/photos/dudup/2606652998" },
+  { file: "laptop-repair", title: "Ram Upgrade 7", by: "Mark Skipper", url: "https://www.flickr.com/photos/bitterjug/488730151" },
+  { file: "smart-tv", title: "BigPond Movies on LG", by: "Lachlan Hardy", url: "https://www.flickr.com/photos/lachlanhardy/8324447255" },
+  { file: "headphones", title: "SENNHEISER HD219.(for My wife.)", by: "MIKI Yoshihito", url: "https://www.flickr.com/photos/mujitra/9174957114" },
+  { file: "android-phone", title: "PICT1355", by: "@Daman", url: "https://www.flickr.com/photos/damanb/8045544499" },
 ];

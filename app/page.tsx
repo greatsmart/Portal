@@ -38,7 +38,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
           <div className="wrap hero-in">
             <div className="hero-words">
               <h1>Your next place is <em>one swipe</em> away</h1>
-              <p>Watch reels of homes, rooms, cars and good work around Port Harcourt. Tag your people, vote, and message the owner directly.</p>
+              <p>Watch reels of homes, rooms, cars, gadgets and good work around Port Harcourt. Tag your people, vote, and message the owner directly.</p>
               <p className="hero-do">
                 <Link className="button button-lime" href="/reels"><Icon name="play" fill size={20} />Watch reels</Link>
                 <Link className="button button-ghost" href="/campus">Find a flatmate</Link>

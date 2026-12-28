@@ -5,12 +5,13 @@ import { addReview, setBlock } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
 import { Feed } from '@/components/feed';
 import { Icon } from '@/components/icons';
+import { PhoneButtons } from '@/components/phone';
 import { Avatar, Checked, PersonName, tone } from '@/components/person';
 import { ListingGrid } from '@/components/posts';
 import { FollowButton, Followers, ShareButton } from '@/components/reactions';
 import { Sheet } from '@/components/sheet';
-import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, timeAgo, whatsappUrl } from '@/lib/catalog';
+import { CloseAccount, MessageBox, ReportBox, TeamButton } from '@/components/tools';
+import { CATEGORIES, timeAgo } from '@/lib/catalog';
 import { getFeed, getProfile, getRating, getReviews, isTeam, listingsBy, relationTo } from '@/lib/data';
 import { myId } from '@/lib/supabase/server';
 
@@ -41,14 +42,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
             <p className="quiet">@{person.handle} {person.is_checked && <Checked />}</p>
           </div>
           <div className="profile-do">
-            {own ? <Link className="button button-quiet" href="/account/profile">Edit profile</Link> : relation.blocks ? <p>You have blocked {person.name}.</p> : (
+            {own ? <Link className="button button-quiet" href="/account/profile">Edit profile</Link> : person.closed ? <p>This account is closed.</p> : relation.blocks ? <p>You have blocked {person.name}.</p> : (
               <>
                 <FollowButton person={person} follows={relation.follows} className="button" />
                 <Sheet className="button button-quiet" title={`Message ${person.name}`} button={<><Icon name="chat" size={19} />Message</>}>
                   <MessageBox to={person.id} name={person.name} signedIn={Boolean(mine)} here={`/u/${person.handle}`} />
                 </Sheet>
-                {person.phone && <a className="button button-whatsapp" href={whatsappUrl(person.phone, 'Hello, I found you on Portal.')} target="_blank" rel="noreferrer">WhatsApp</a>}
-                {person.phone && <a className="round" href={`tel:${person.phone}`}><Icon name="phone" /><span className="sr">Call {person.name}</span></a>}
+                {person.has_phone && <PhoneButtons person={person.id} name={person.name} text="Hello, I found you on Portal." />}
               </>
             )}
             <ShareButton path={`/u/${person.handle}`} title={`${person.name} on Portal`} />
@@ -80,6 +80,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
             <div className="team-tools">
               <h3>Portal team</h3>
               <TeamButton action="check_seller" target={person.id} yes={!person.is_checked}>{person.is_checked ? 'Remove Checked badge' : 'Give Checked badge'}</TeamButton>
+              {!own && <CloseAccount person={person} />}
             </div>
           )}
         </div>

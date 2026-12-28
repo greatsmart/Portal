@@ -7,9 +7,10 @@ import { Icon, KindIcon } from './icons';
 const BUDGETS: Record<Group, [number, string][]> = {
   homes: [[500_000, '₦500,000'], [1_500_000, '₦1.5 million'], [5_000_000, '₦5 million'], [50_000_000, '₦50 million'], [200_000_000, '₦200 million']],
   cars: [[30_000, '₦30,000'], [50_000, '₦50,000'], [100_000, '₦100,000'], [200_000, '₦200,000']],
+  gadgets: [[50_000, '₦50,000'], [100_000, '₦100,000'], [300_000, '₦300,000'], [600_000, '₦600,000'], [1_500_000, '₦1.5 million']],
   services: [[10_000, '₦10,000'], [25_000, '₦25,000'], [100_000, '₦100,000'], [500_000, '₦500,000']],
 };
-const PICTURE = { homes: 'homes_rent', cars: 'car_hire', services: 'home_repair' } as const;
+const PICTURE = { homes: 'homes_rent', cars: 'car_hire', gadgets: 'gadgets', services: 'home_repair' } as const;
 
 export function HeroSearch() {
   const [group, setGroup] = useState<Group>('homes');

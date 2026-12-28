@@ -1,15 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { PersonName } from '@/components/person';
-import { TeamButton } from '@/components/tools';
+import { CloseAccount, TeamButton } from '@/components/tools';
 import { REPORT_REASONS, timeAgo } from '@/lib/catalog';
-import { isTeam, openCheckRequests, openReports } from '@/lib/data';
+import { openCheckRequests, openReports, teamAccess } from '@/lib/data';
 
 export const metadata: Metadata = { title: 'Portal team' };
 
 export default async function Team() {
-  if (!(await isTeam())) notFound();
+  const access = await teamAccess();
+  if (access === 'no') notFound();
+  if (access === 'needs_code') redirect('/account/security');
   const [reports, checks] = await Promise.all([openReports(), openCheckRequests()]);
   return (
     <div className="wrap page">
@@ -32,6 +34,7 @@ export default async function Team() {
                   {r.details && <p>{r.details}</p>}
                   <p className="quiet">From <Link href={`/u/${r.reporter.handle}`}>{r.reporter.name}</Link>, {timeAgo(r.created_at)}</p>
                 </div>
+                {r.profile && <CloseAccount person={r.profile} />}
                 {r.comment && <TeamButton action="remove_comment" target={r.comment.id} yes>Remove comment</TeamButton>}
                 <TeamButton action="resolve_report" target={r.id} yes>Mark as dealt with</TeamButton>
               </li>

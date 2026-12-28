@@ -61,6 +61,17 @@ export function DeletePost({ id }: { id: string }) {
   );
 }
 
+export function CloseAccount({ person }: { person: { id: string; name: string; closed?: boolean } }) {
+  if (person.closed) return <TeamButton action="close_account" target={person.id} yes={false}>Open account again</TeamButton>;
+  return (
+    <details className="report">
+      <summary>Close account</summary>
+      <p>{person.name} will no longer be able to post, write or be found.</p>
+      <TeamButton action="close_account" target={person.id} yes>Close this account</TeamButton>
+    </details>
+  );
+}
+
 export function TeamButton({ action, target, yes, children }: { action: string; target: string; yes: boolean; children: React.ReactNode }) {
   return (
     <ActionForm action={teamAction}>

@@ -12,6 +12,7 @@ export default function Terms() {
       <h2>If you post</h2>
       <ul>
         <li>Only post what you have the right to sell, rent or do.</li>
+        <li>Gadgets must be yours to sell. No stolen phones, no devices locked to someone else’s account, and no fakes sold as originals.</li>
         <li>Use true details, your own photos and the real price, including any extra fees.</li>
         <li>Only film your own work and places you may show. Ask before you film people, and keep house numbers and plates out of the video.</li>
         <li>Use music you have the right to use.</li>
@@ -21,7 +22,8 @@ export default function Terms() {
       <ul>
         <li>No scams, stolen goods, threats, insults or spam, in posts, comments or messages.</li>
         <li>No fake reviews, and no payment for reviews, likes or followers.</li>
-        <li>One account for each person or business.</li>
+        <li>One account for each person or business. Don’t pretend to be someone else, or to work for Portal.</li>
+        <li>Don’t collect other people’s phone numbers or details.</li>
       </ul>
       <h2>Live and gifts</h2>
       <ul>

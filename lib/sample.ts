@@ -9,10 +9,10 @@ const pic = (...names: string[]) => names.map((name) => `/sample/${name}.webp`);
 const person = (
   n: number, handle: string, name: string, area: string, trades: Profile['trades'], is_checked: boolean, followers: number, about: string,
 ): Profile => ({
-  id: id(n), handle, name, area, trades, is_checked, about, followers, phone: null, avatar: null, created_at: hoursAgo(24 * 40 * n),
+  id: id(n), handle, name, area, trades, is_checked, about, followers, has_phone: false, closed: false, avatar: null, created_at: hoursAgo(24 * 40 * n),
 });
 
-const [homes, cars, cooling, build, motors, ada, boma, femi] = [
+const [homes, cars, cooling, build, motors, ada, boma, femi, gadgets] = [
   person(1, 'garden-city-homes', 'Garden City Homes', 'New GRA', ['homes_rent', 'homes_sale', 'land'], true, 1284,
     'We let and sell homes across Port Harcourt. We show every property ourselves and never ask for money before you have seen it.'),
   person(2, 'bright-wheels', 'Bright Wheels', 'Trans-Amadi', ['car_hire'], true, 862,
@@ -26,8 +26,10 @@ const [homes, cars, cooling, build, motors, ada, boma, femi] = [
   person(6, 'ada-n', 'Ada N.', 'Woji', [], false, 34, '300 level at UNIPORT, hunting for a place that has light and quiet. I share what I learn on the way.'),
   person(7, 'boma-w', 'Boma W.', 'Choba', ['roommates'], false, 58, 'Final year, engineering. Early sleeper, good cook.'),
   person(8, 'femi-o', 'Femi O.', 'Old GRA', [], false, 41, ''),
+  person(9, 'pixel-corner', 'Pixel Corner', 'Rumuokwuta', ['gadgets', 'gadget_repair'], true, 976,
+    'Phones, laptops, TVs and sound. Everything is tested in front of you and comes with a receipt. We repair too, and most jobs take a day.'),
 ];
-export const samplePeople = [homes, cars, cooling, build, motors, ada, boma, femi];
+export const samplePeople = [homes, cars, cooling, build, motors, gadgets, ada, boma, femi];
 
 /** The made-up member whose account the preview shows. */
 export const SAMPLE_ME = ada.id;
@@ -38,7 +40,7 @@ const listing = (
   area: string, hours: number, photos: string[], description: string, facts: Partial<Facts> = {}, papers_checked = false,
 ): Listing => ({
   id: id(100 + n), seller_id: seller.id, seller, category, title, description, price, price_unit, area, photos,
-  beds: null, baths: null, seats: null, ...facts,
+  beds: null, baths: null, seats: null, condition: null, ...facts,
   status: 'active', papers_checked, created_at: hoursAgo(hours), post: { id: id(400 + n) }, saved: n === 2,
 });
 
@@ -68,6 +70,16 @@ export const sampleListings: Listing[] = [
     'A room with its own kitchen and bathroom, on the first floor of a gated student lodge.\n\nBorehole water, security at night and a prepaid meter for each room. Agency and agreement fees are separate.', { beds: 1, baths: 1 }),
   listing(12, homes, 'homes_rent', 'Two-bedroom flat for friends, near RSU', 700_000, 'year', 'Diobu', 55, pic('flat-living'),
     'Two big rooms, so two or three friends can share it.\n\nClose to the main road and a short bus ride from the school gate.', { beds: 2, baths: 1 }),
+  listing(13, gadgets, 'gadgets', 'Slim 13-inch laptop for school', 385_000, 'total', 'Rumuokwuta', 2, pic('laptop'),
+    '8 GB memory and 256 GB storage. The battery lasts about five hours.\n\nCome and test the keyboard, the camera and the charger before you pay. You get a receipt and a two-week guarantee.', { condition: 'foreign_used' }),
+  listing(14, gadgets, 'gadgets', '43-inch smart TV', 295_000, 'total', 'Rumuokwuta', 18, pic('smart-tv'),
+    'Sealed in the box, with a wall bracket.\n\nWe switch it on in the shop so you can check the screen. Delivery inside Port Harcourt is ₦5,000.', { condition: 'new' }),
+  listing(15, gadgets, 'gadget_repair', 'Phone and laptop repairs', 8_000, 'job', 'Rumuokwuta', 12, pic('laptop-repair'),
+    'Screens, batteries, charging ports, memory upgrades and water damage.\n\nWe check it while you wait and tell you the price first. If we can’t fix it, you don’t pay.'),
+  listing(16, gadgets, 'gadgets', 'Over-ear headphones, clean sound', 38_000, 'total', 'Rumuokwuta', 39, pic('headphones'),
+    'Soft pads, a long cable and strong bass. Good for lectures and long bus rides.', { condition: 'foreign_used' }),
+  listing(17, boma, 'gadgets', 'Android phone, 128 GB', 92_000, 'total', 'Choba', 8, pic('android-phone'),
+    'I have used it for one year and I am changing my phone. No cracks, and the battery is fine.\n\nI still have the box and the receipt. Meet me at the school gate and test it.', { condition: 'local_used' }),
 ];
 
 const request = (
@@ -87,6 +99,8 @@ export const sampleRequests: BuyerRequest[] = [
     'I already have the units. I need brackets, piping and wiring.'),
   request(5, ada, 'roommates', 'Calm flatmate for next session', 250_000, 'Choba', 10,
     'I read at night with earphones, I cook on Sundays, and I am never late with light money. Anyone near UNIPORT?'),
+  request(6, femi, 'gadgets', 'Laptop for coding, 16 GB memory', 500_000, 'Old GRA', 13,
+    'Used is fine if the battery is good. I want to test it before I pay.'),
 ];
 
 const comment = (n: number, author: Profile, hours: number, body: string): Comment => ({ id: id(700 + n), author, body, created_at: hoursAgo(hours) });
@@ -116,11 +130,12 @@ export const sampleComments: Record<string, Comment[]> = {
   [id(615)]: [comment(29, boma, 12, 'The first one. We are not children.')],
   [id(616)]: [comment(30, homes, 20, 'We need you on two of our flats. Check your messages.')],
   [id(617)]: [comment(31, femi, 30, 'This is my hostel in July.')],
+  [id(618)]: [comment(32, ada, 0.9, 'So I can still save my final year project? 😭'), comment(33, gadgets, 0.7, 'Yes. Bring it, and don’t charge it again before we open it.')],
   [id(603)]: [comment(11, femi, 13, 'That wall is a masterpiece.')],
 };
 
-const brief = ({ id: key, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats }: Listing): ListingBrief =>
-  ({ id: key, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats });
+const brief = ({ id: key, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats, condition }: Listing): ListingBrief =>
+  ({ id: key, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats, condition });
 const wanted = ({ id: key, category, title, details, budget, area }: BuyerRequest): RequestBrief => ({ id: key, category, title, details, budget, area });
 
 const post = (key: string, author: Profile, likes: number, created_at: string, rest: Partial<Post>): Post => ({
@@ -128,13 +143,14 @@ const post = (key: string, author: Profile, likes: number, created_at: string, r
   listing: null, request: null, liked: key === id(603), saved: key === id(402),
   video: null, poster: null, tagged: null, takes: 0, runs: 0, vote: null, ...rest,
 });
-const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30, 47, 71, 35];
-const requestLikes = [7, 3, 11, 2, 18];
+const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30, 47, 71, 35, 88, 52, 41, 29, 17];
+const requestLikes = [7, 3, 11, 2, 18, 6];
 const reel = (name: string, body: string, tagged?: number, takes = 0, runs = 0): Partial<Post> => ({
   video: `/reels/${name}.mp4`, poster: `/reels/${name}.webp`, body, takes, runs, tagged: tagged === undefined ? null : brief(sampleListings.find((l) => l.id === id(100 + tagged))!),
 });
 export const samplePosts: Post[] = [
   post(id(611), homes, 2140, hoursAgo(0.6), reel('flat-tour', 'No filter, no wide-angle tricks. Three bedrooms in New GRA and the light has been steady all week. #housetour #portharcourt', 1, 1312, 204)),
+  post(id(618), gadgets, 4120, hoursAgo(1.2), reel('laptop-fix', 'You poured tea on it. Breathe. Switch it off, don’t charge it, bring it. #laptop #students', 15)),
   post(id(612), motors, 5870, hoursAgo(2.6), reel('flood', 'Send this to that friend who drives through anything 😭 @femi-o #carcare', 6)),
   post(id(613), boma, 934, hoursAgo(5.2), reel('room-share', 'My flatmate is graduating so there is a bed free. @ada-n you said you were looking? #uniport #roommates', 10, 486, 61)),
   post(id(614), homes, 3305, hoursAgo(9), reel('duplex', 'Be honest. ₦145m, gated estate, four bedrooms. #takeitorrun', 7, 1650, 1398)),

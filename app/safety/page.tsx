@@ -30,6 +30,14 @@ export default function Safety() {
         <li>Check the car, its papers and the driver’s licence before you pay a deposit.</li>
         <li>Agree who pays for fuel, damage and extra hours.</li>
       </ul>
+      <h2>Phones, laptops and electronics</h2>
+      <ul>
+        <li>Meet in a busy place in daytime, switch the device on and test it before you pay.</li>
+        <li>For a phone, dial *#06# and check that the number matches the box and the receipt.</li>
+        <li>Make sure the last owner has signed out of their Apple or Google account. A locked phone may be stolen.</li>
+        <li>Before a repair, back up your files and sign out of your accounts. Never give a repairer your bank PIN.</li>
+        <li>Selling yours? Erase it first, and hand it over only when the money shows in your own bank app, not in a screenshot.</li>
+      </ul>
       <h2>Repairs</h2>
       <ul>
         <li>Agree the price and the work in a message, so you both have a record.</li>
@@ -37,6 +45,12 @@ export default function Safety() {
       </ul>
       <h2>What the Checked badge means</h2>
       <p>The badge means we confirmed who the person is. Where we have looked at a property’s ownership papers, the listing says so. Neither is a guarantee of the deal, so do your own checks too. Likes and followers show interest, not trust.</p>
+      <h2>Protect your account</h2>
+      <ul>
+        <li>Use a password that you don’t use anywhere else, and turn on two-step sign-in in your account.</li>
+        <li>Check the address before you type your password. Portal never sends a sign-in link in a chat.</li>
+        <li>Messages that ask for codes, PINs or quick payment show a warning. A missing warning doesn’t mean a message is safe.</li>
+      </ul>
       <h2>If something feels wrong</h2>
       <p>Stop, keep the messages and don’t pay. Use “Report” on the post, comment or profile. If you have lost money, tell your bank and the police straight away.</p>
       <p>Portal will never ask you for a payment, your password or a code sent to your phone.</p>

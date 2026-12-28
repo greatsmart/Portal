@@ -1,6 +1,7 @@
 // Checks who can see and change what. Needs the local database: pnpm exec supabase start
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { before, test } from 'node:test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
@@ -13,10 +14,24 @@ type Someone = { id: string; db: SupabaseClient };
 async function join(name: string): Promise<Someone> {
   const db = open();
   const { data, error } = await db.auth.signUp({
-    email: `${name}-${crypto.randomUUID()}@example.com`, password: 'a-long-password', options: { data: { name } },
+    email: `${crypto.randomUUID()}@example.com`, password: 'a-long-password', options: { data: { name } },
   });
   assert.ifError(error);
   return { id: data.user!.id, db };
+}
+/** The code an authenticator app would show. */
+function codeFor(secret: string) {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac('sha1', key).update(step).digest();
+  return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+async function useTwoStep(who: Someone) {
+  const { data, error } = await who.db.auth.mfa.enroll({ factorType: 'totp' });
+  assert.ifError(error);
+  assert.ifError((await who.db.auth.mfa.challengeAndVerify({ factorId: data!.id, code: codeFor(data!.totp.secret) })).error);
 }
 const home = { category: 'homes_rent', title: 'Two-bedroom flat', description: 'A quiet flat with water and light.', price: 900000, price_unit: 'year', area: 'Woji' };
 
@@ -25,6 +40,10 @@ const guest = open();
 before(async () => {
   [seller, buyer, stranger, team] = await Promise.all(['Seller', 'Buyer', 'Stranger', 'Team'].map(join));
   sql(`insert into private.admins values ('${team.id}')`);
+  await useTwoStep(team);
+  // A crowd, for the limits that count people.
+  sql(`insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data)
+    select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', id || '@example.com', '{"name":"Someone"}' from (select gen_random_uuid() id from generate_series(1, 45)) x`);
 });
 const post = async (who = seller, extra = {}) => {
   const { data, error } = await who.db.from('listings').insert({ ...home, ...extra }).select('id').single();
@@ -289,4 +308,141 @@ test('tagging tells the person once, unless one has blocked the other', async ()
   assert.equal((await friend.db.from('alerts').select('kind').eq('post_id', data!.id)).data?.[0]?.kind, 'mention');
   assert.ifError((await writer.db.from('comments').insert({ post_id: data!.id, body: `Come and see @${handle(friend)}` })).error);
   assert.equal(told(), '2');
+});
+
+test('gadgets have a condition from a fixed list', async () => {
+  const laptop = { category: 'gadgets', title: 'Slim laptop', price_unit: 'total', price: 380000 };
+  const id = await post(seller, { ...laptop, condition: 'foreign_used' });
+  assert.equal((await guest.from('listings').select('condition').eq('id', id).single()).data?.condition, 'foreign_used');
+  refused(await seller.db.from('listings').insert({ ...home, ...laptop, condition: 'like new' }).select('id'));
+  await post(seller, { category: 'gadget_repair', title: 'Screen repairs', price_unit: 'job', price: 8000 });
+});
+
+test('phone numbers are hidden, and members can open only so many a day', async () => {
+  const [owner, collector] = await Promise.all(['Phone owner', 'Collector'].map(join));
+  assert.ifError((await owner.db.from('profiles').update({ phone: '+2348031234567' }).eq('id', owner.id)).error);
+  refused(await guest.from('profiles').select('phone').eq('id', owner.id));
+  refused(await collector.db.from('profiles').select('phone').eq('id', owner.id));
+  refused(await collector.db.from('profiles').select('id').like('phone', '+234%'));
+  refused(await guest.rpc('phone_of', { person: owner.id }));
+  assert.equal((await guest.from('profiles').select('has_phone').eq('id', owner.id).single()).data?.has_phone, true);
+  assert.equal((await collector.db.rpc('phone_of', { person: owner.id })).data, '+2348031234567');
+  sql(`insert into private.phone_views (viewer_id, person_id) select '${collector.id}', id from public.profiles where id not in ('${collector.id}', '${owner.id}', '${seller.id}') limit 39`);
+  const views = Number(sql(`select count(*) from private.phone_views where viewer_id = '${collector.id}'`));
+  assert.equal(views, 40, 'the test needs 41 people in the database');
+  assert.equal((await collector.db.rpc('phone_of', { person: seller.id })).error?.hint, 'too_many');
+  assert.equal((await collector.db.rpc('phone_of', { person: owner.id })).data, '+2348031234567', 'one already opened still opens');
+  await owner.db.from('blocks').insert({ blocked_id: collector.id });
+  refused(await collector.db.rpc('phone_of', { person: owner.id }));
+});
+
+test('team tools need the two-step code', async () => {
+  const helper = await join('Helper');
+  sql(`insert into private.admins values ('${helper.id}')`);
+  const id = await post();
+  assert.equal((await helper.db.rpc('my_account').single<{ team: string }>()).data?.team, 'needs_code');
+  refused(await helper.db.rpc('team_action', { action: 'hide_listing', target: id, yes: true }));
+  await useTwoStep(helper);
+  assert.equal((await helper.db.rpc('my_account').single<{ team: string }>()).data?.team, 'yes');
+  assert.ifError((await helper.db.rpc('team_action', { action: 'hide_listing', target: id, yes: true })).error);
+  assert.equal(sql(`select count(*) from private.team_log where target = '${id}'`), '1');
+  refused(await helper.db.from('team_log').select('*'));
+});
+
+test('a password alone gets nowhere when two-step sign-in is on', async () => {
+  const email = `two-${crypto.randomUUID()}@example.com`;
+  const db = open();
+  const { data } = await db.auth.signUp({ email, password: 'a-long-password', options: { data: { name: 'Two step' } } });
+  const me = { id: data.user!.id, db };
+  const id = await post(me);
+  await useTwoStep(me);
+  assert.ifError((await db.from('listings').update({ price: 1000 }).eq('id', id)).error);
+  const thief = open();
+  assert.ifError((await thief.auth.signInWithPassword({ email, password: 'a-long-password' })).error);
+  refused(await thief.from('listings').insert(home).select('id'));
+  refused(await thief.from('listings').update({ price: 1 }).eq('id', id).select('id'));
+  refused(await thief.from('conversations').select('id'));
+  refused(await thief.rpc('delete_my_account'));
+  assert.equal((await thief.rpc('my_account').single<{ ready: boolean }>()).data?.ready, false);
+});
+
+test('signing out ends a copied sign-in at once', async () => {
+  const me = await join('Copied');
+  const token = (await me.db.auth.getSession()).data.session!.access_token;
+  const copy = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+  assert.ifError((await copy.from('posts').insert({ body: 'Still signed in' }).select('id')).error);
+  await me.db.auth.signOut();
+  refused(await copy.from('posts').insert({ body: 'Signed out' }).select('id'));
+});
+
+test('a closed account cannot act and disappears from Portal', async () => {
+  const cheat = await join('Cheat');
+  const id = await post(cheat);
+  refused(await seller.db.rpc('team_action', { action: 'close_account', target: cheat.id, yes: true }));
+  assert.ifError((await team.db.rpc('team_action', { action: 'close_account', target: cheat.id, yes: true })).error);
+  refused(await guest.from('listings').select('id').eq('id', id));
+  refused(await guest.from('posts').select('id').eq('author_id', cheat.id));
+  refused(await cheat.db.from('listings').insert(home).select('id'));
+  refused(await cheat.db.from('posts').insert({ body: 'Hello again' }).select('id'));
+  refused(await cheat.db.from('profiles').update({ closed: false }).eq('id', cheat.id).select('id'));
+  refused(await cheat.db.storage.from('photos').upload(`${cheat.id}/x.png`, new Blob(['x'], { type: 'image/png' })));
+  assert.ifError((await team.db.rpc('team_action', { action: 'close_account', target: cheat.id, yes: false })).error);
+  assert.equal((await guest.from('listings').select('id').eq('id', id)).data?.length, 1);
+});
+
+test('nobody can dress up as Portal or fake a badge', async () => {
+  const me = await join('Honest Ada');
+  for (const name of ['Portal', 'P0rtal Support', 'Portal Team', 'Ada ✓', 'Ada ✅', 'Аda Homes', 'Ada\u200B', 'Support']) {
+    assert.equal((await me.db.from('profiles').update({ name }).eq('id', me.id)).error?.hint, 'reserved_name', name);
+  }
+  for (const handle of ['portal-help', 'p0rtal', 'admin', 'support']) {
+    assert.equal((await me.db.from('profiles').update({ handle }).eq('id', me.id)).error?.hint, 'reserved_name', handle);
+  }
+  for (const name of ['Ada & Sons', 'Ọlá Ẹniọlá', 'Port Harcourt Cars', 'Ada 🎉']) {
+    assert.ifError((await me.db.from('profiles').update({ name }).eq('id', me.id)).error);
+  }
+  const fake = await join('Portal Official ✓');
+  assert.equal(sql(`select name from profiles where id = '${fake.id}'`), 'New member');
+  await team.db.rpc('team_action', { action: 'check_seller', target: me.id, yes: true });
+  await me.db.from('profiles').update({ about: 'Same name' }).eq('id', me.id);
+  assert.equal(sql(`select is_checked from profiles where id = '${me.id}'`), 't');
+  await me.db.from('profiles').update({ name: 'Somebody Famous' }).eq('id', me.id);
+  assert.equal(sql(`select is_checked from profiles where id = '${me.id}'`), 'f');
+});
+
+test('deleting and posting again does not get around the daily limit', async () => {
+  const me = await join('Flooder');
+  const { data } = await me.db.from('listings').insert(Array(20).fill(home)).select('id');
+  assert.equal(data?.length, 20);
+  await me.db.from('listings').delete().eq('seller_id', me.id);
+  refused(await me.db.from('listings').insert(home).select('id'));
+});
+
+test('one person cannot start chats with everyone', async () => {
+  const me = await join('Chatty');
+  const people = sql(`select id from profiles where id not in ('${me.id}', '${buyer.id}') order by created_at desc limit 26`).split('\n');
+  assert.equal(people.length, 26);
+  const results = [];
+  for (const other of people) results.push(await me.db.rpc('open_conversation', { other }));
+  assert.ok(results.slice(0, 25).every((r) => !r.error), JSON.stringify(results.find((r) => r.error)?.error));
+  refused(results[25]);
+  assert.ifError((await me.db.rpc('open_conversation', { other: people[0] })).error);
+});
+
+test('blocking ends following both ways, and stops it coming back', async () => {
+  const [a, b] = await Promise.all(['Blocker', 'Follower'].map(join));
+  await b.db.from('follows').insert({ seller_id: a.id });
+  await a.db.from('follows').insert({ seller_id: b.id });
+  assert.ifError((await a.db.from('blocks').insert({ blocked_id: b.id })).error);
+  assert.equal(sql(`select count(*) from follows where '${a.id}' in (follower_id, seller_id)`), '0');
+  refused(await b.db.from('follows').insert({ seller_id: a.id }).select('*'));
+});
+
+test('an upload ticket works once, in your own folder only', async () => {
+  const mine = await buyer.db.storage.from('photos').createSignedUploadUrl(`${buyer.id}/ticket.png`);
+  assert.ifError(mine.error);
+  const file = new Blob(['x'], { type: 'image/png' });
+  assert.ifError((await guest.storage.from('photos').uploadToSignedUrl(mine.data!.path, mine.data!.token, file)).error);
+  assert.ok((await guest.storage.from('photos').uploadToSignedUrl(mine.data!.path, mine.data!.token, file)).error);
+  assert.ok((await buyer.db.storage.from('photos').createSignedUploadUrl(`${seller.id}/ticket.png`)).error);
 });

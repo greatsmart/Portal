@@ -1,23 +1,25 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, Syne } from 'next/font/google';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { Icon } from '@/components/icons';
 import { NavLink } from '@/components/nav';
 import { Avatar } from '@/components/person';
 import { Notices, ViewerProvider } from '@/components/viewer';
 import { me, myConversations, unseenAlerts } from '@/lib/data';
 import { isLive } from '@/lib/supabase/config';
+import { myAccount } from '@/lib/supabase/server';
 import './globals.css';
 
 const body = DM_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-body', display: 'swap' });
 const display = Syne({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap' });
 
-const description = 'Swipe through homes, rooms, cars and good work in Port Harcourt. Watch reels, find a flatmate and message the owner directly.';
+const description = 'Swipe through homes, rooms, cars, gadgets and good work in Port Harcourt. Watch reels, find a flatmate and message the owner directly.';
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : 'http://localhost:3000');
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: { default: 'Portal: homes, cars and repairs in Port Harcourt', template: '%s | Portal' },
+  title: { default: 'Portal: homes, cars, gadgets and repairs in Port Harcourt', template: '%s | Portal' },
   description,
   openGraph: { siteName: 'Portal', type: 'website', locale: 'en_NG', description },
   robots: isLive ? undefined : { index: false },
@@ -27,7 +29,8 @@ export const viewport: Viewport = { themeColor: '#0d1b2a' };
 const Badge = ({ n }: { n: number }) => (n > 0 ? <span className="count">{n > 99 ? '99+' : n}<span className="sr"> new</span></span> : null);
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const [person, conversations, alerts] = await Promise.all([me(), myConversations(), unseenAlerts()]);
+  await connection(); // Every page carries its own security code, so none can be built ahead of time.
+  const [person, conversations, alerts, account] = await Promise.all([me(), myConversations(), unseenAlerts(), myAccount()]);
   const unread = conversations.filter((c) => c.unread).length;
   const viewer = person && { id: person.id, handle: person.handle, name: person.name, is_checked: person.is_checked, avatar: person.avatar };
   return (
@@ -38,6 +41,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           {!isLive && (
             <p className="preview-bar">This is a preview. You are looking around as Ada, and everyone here is made up. Nothing you do is saved.</p>
           )}
+          {account?.closed && <p className="preview-bar">The Portal team has closed this account, so you can’t post or write. You can still delete it from your profile page.</p>}
           <header className="top">
             <div className="wrap">
               <Link className="logo" href="/">

@@ -5,14 +5,15 @@ import { deleteListing, setListingStatus } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
 import { Comments } from '@/components/comments';
 import { Gallery } from '@/components/gallery';
-import { Icon } from '@/components/icons';
+import { Icon, factIcon } from '@/components/icons';
+import { PhoneButtons } from '@/components/phone';
 import { Avatar, PersonName } from '@/components/person';
 import { PostActions } from '@/components/post-card';
 import { Art, ListingGrid } from '@/components/posts';
 import { SplitRent } from '@/components/split';
 import { FollowButton } from '@/components/reactions';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, canSplit, count, factsText, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
+import { CATEGORIES, canSplit, count, factsText, priceText, timeAgo } from '@/lib/catalog';
 import { findListings, getComments, getListing, getPost, getRating, isTeam, relationTo } from '@/lib/data';
 import { photoUrl } from '@/lib/supabase/config';
 import { myId } from '@/lib/supabase/server';
@@ -58,7 +59,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         <h1>{listing.title}</h1>
         <p className="price price-large">{priceText(listing.price, listing.price_unit)}</p>
         {facts.length > 0 && (
-          <ul className="facts">{facts.map((fact, i) => <li key={fact}><Icon name={listing.seats ? 'seat' : i === 0 && listing.beds ? 'bed' : 'bath'} />{fact}</li>)}</ul>
+          <ul className="facts">{facts.map((fact) => <li key={fact}><Icon name={factIcon(fact)} />{fact}</li>)}</ul>
         )}
         {canSplit(listing) && listing.status === 'active' && <SplitRent price={listing.price!} unit={listing.price_unit} />}
         {listing.status === 'taken' && <p className="notice notice-bad">This one has been taken.</p>}
@@ -109,12 +110,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
             {listing.status === 'active' && (
               <div className="stack">
                 <MessageBox to={seller.id} name={seller.name} about="listing" id={listing.id} signedIn={Boolean(mine)} here={`/listing/${listing.id}`} starter={hello} />
-                {seller.phone && (
-                  <div className="pair">
-                    <a className="button button-whatsapp" href={whatsappUrl(seller.phone, hello)} target="_blank" rel="noreferrer">WhatsApp</a>
-                    <a className="button button-quiet" href={`tel:${seller.phone}`}>Call</a>
-                  </div>
-                )}
+                {seller.has_phone && <div className="phones"><PhoneButtons person={seller.id} name={seller.name} text={hello} /></div>}
               </div>
             )}
             <ReportBox kind="listing" target={listing.id} />
