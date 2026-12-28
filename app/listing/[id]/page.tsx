@@ -1,0 +1,111 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { deleteListing, setListingStatus } from '@/app/actions';
+import { ActionForm, Submit } from '@/components/form';
+import { PersonName } from '@/components/posts';
+import { Sign } from '@/components/sign';
+import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
+import { CATEGORIES, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
+import { getListing, getRating, isTeam } from '@/lib/data';
+import { photoUrl } from '@/lib/supabase/config';
+import { myId } from '@/lib/supabase/server';
+
+export async function generateMetadata({ params }: PageProps<'/listing/[id]'>): Promise<Metadata> {
+  const listing = await getListing((await params).id);
+  if (!listing) return {};
+  const description = `${priceText(listing.price, listing.price_unit)}, ${listing.area}. ${listing.description}`.slice(0, 180);
+  return {
+    title: listing.title, description,
+    openGraph: { title: listing.title, description, images: listing.photos[0] ? [photoUrl(listing.photos[0])] : undefined },
+  };
+}
+
+export default async function ListingPage({ params }: PageProps<'/listing/[id]'>) {
+  const listing = await getListing((await params).id);
+  if (!listing) notFound();
+  const [mine, rating, team] = await Promise.all([myId(), getRating(listing.seller_id), isTeam()]);
+  const own = mine === listing.seller_id;
+  const info = CATEGORIES[listing.category];
+  const { seller } = listing;
+  const hello = `Hello, I saw “${listing.title}” on Portal. Is it still available?`;
+
+  return (
+    <div className="wrap page two">
+      <article>
+        {listing.photos.length ? (
+          <ul className="gallery">
+            {listing.photos.map((path, i) => (
+              <li key={path}><a href={photoUrl(path)}><img src={photoUrl(path)} alt={`${listing.title}, photo ${i + 1} of ${listing.photos.length}`} /></a></li>
+            ))}
+          </ul>
+        ) : <Sign category={listing.category} large />}
+        <p className="quiet"><Link href={`/browse?category=${listing.category}`}>{info.name}</Link> in {listing.area}, posted {timeAgo(listing.created_at)}</p>
+        <h1>{listing.title}</h1>
+        <p className="price price-large">{priceText(listing.price, listing.price_unit)}</p>
+        {listing.status === 'taken' && <p className="notice notice-bad">This one has been taken.</p>}
+        {listing.status === 'hidden' && <p className="notice notice-bad">Portal has hidden this listing while we look into a report.</p>}
+        {listing.papers_checked && (
+          <p className="notice notice-good">We have looked at the ownership papers for this property. It is still wise to have your own lawyer check them.</p>
+        )}
+        <div className="prose">{listing.description.split(/\n{2,}/).map((part, i) => <p key={i}>{part}</p>)}</div>
+        <aside className="advice"><h2>Before you pay</h2><p>{info.advice}</p><Link href="/safety">More safety advice</Link></aside>
+      </article>
+
+      <aside className="panel">
+        <h2><Link href={`/u/${seller.handle}`}><PersonName person={seller} /></Link></h2>
+        <p className="quiet">{rating ? `${rating.average.toFixed(1)} out of 5 from ${rating.total} review${rating.total === 1 ? '' : 's'}` : 'No reviews yet'}</p>
+        {own ? (
+          <div className="stack">
+            {listing.status !== 'hidden' && (
+              <>
+                <Link className="button button-wide" href={`/listing/${listing.id}/edit`}>Edit listing</Link>
+                <ActionForm action={setListingStatus}>
+                  <input type="hidden" name="id" value={listing.id} />
+                  <input type="hidden" name="status" value={listing.status === 'active' ? 'taken' : 'active'} />
+                  <Submit className="button button-quiet button-wide">{listing.status === 'active' ? 'Mark as taken' : 'Show it again'}</Submit>
+                </ActionForm>
+              </>
+            )}
+            <details>
+              <summary>Delete listing</summary>
+              <ActionForm action={deleteListing}>
+                <input type="hidden" name="id" value={listing.id} />
+                <p>This removes the listing and its photos for good.</p>
+                <Submit className="button button-stop">Delete listing</Submit>
+              </ActionForm>
+            </details>
+          </div>
+        ) : (
+          <>
+            {listing.status === 'active' && (
+              <div className="stack">
+                <MessageBox to={seller.id} name={seller.name} about="listing" id={listing.id} signedIn={Boolean(mine)} here={`/listing/${listing.id}`} starter={hello} />
+                {seller.phone && (
+                  <div className="pair">
+                    <a className="button button-quiet" href={whatsappUrl(seller.phone, hello)} target="_blank" rel="noreferrer">WhatsApp</a>
+                    <a className="button button-quiet" href={`tel:${seller.phone}`}>Call</a>
+                  </div>
+                )}
+              </div>
+            )}
+            <ReportBox kind="listing" target={listing.id} />
+          </>
+        )}
+        {team && (
+          <div className="team-tools">
+            <h3>Portal team</h3>
+            {info.property && (
+              <TeamButton action="check_papers" target={listing.id} yes={!listing.papers_checked}>
+                {listing.papers_checked ? 'Remove papers checked' : 'Mark papers checked'}
+              </TeamButton>
+            )}
+            <TeamButton action="hide_listing" target={listing.id} yes={listing.status !== 'hidden'}>
+              {listing.status === 'hidden' ? 'Show listing again' : 'Hide listing'}
+            </TeamButton>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

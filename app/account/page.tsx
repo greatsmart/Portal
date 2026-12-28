@@ -1,0 +1,41 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { signOut } from '@/app/actions';
+import { ListingGrid, RequestList } from '@/components/posts';
+import { findRequests, followedListings, isTeam, listingsBy, requestsBy } from '@/lib/data';
+import { requireMe } from '@/lib/guard';
+
+export const metadata: Metadata = { title: 'Your account' };
+
+export default async function Account() {
+  const person = await requireMe('/account');
+  const [listings, requests, followed, matching, team] = await Promise.all([
+    listingsBy(person.id, true), requestsBy(person.id), followedListings(),
+    person.trades.length ? findRequests({ categories: person.trades }, 5) : null, isTeam(),
+  ]);
+  const helpful = matching?.items.filter((r) => r.buyer_id !== person.id) ?? [];
+  return (
+    <div className="wrap page">
+      <div className="section-head">
+        <h1>{person.name}</h1>
+        <form action={signOut}><button className="button button-quiet">Sign out</button></form>
+      </div>
+      <nav className="chips" aria-label="Account">
+        <Link href={`/u/${person.handle}`}>See my page</Link>
+        <Link href="/account/profile">Edit profile</Link>
+        <Link href="/account/password">Change password</Link>
+        {team && <Link href="/team">Portal team</Link>}
+      </nav>
+      {helpful.length > 0 && <section className="section"><h2>Requests you could help with</h2><RequestList items={helpful} /></section>}
+      <section className="section">
+        <div className="section-head"><h2>Your listings</h2><Link href="/sell">Post a listing</Link></div>
+        {listings.length ? <ListingGrid items={listings} /> : <p className="empty">You haven’t posted anything yet.</p>}
+      </section>
+      <section className="section">
+        <div className="section-head"><h2>Your requests</h2><Link href="/requests/new">Post a request</Link></div>
+        {requests.length ? <RequestList items={requests} /> : <p className="empty">You haven’t asked for anything yet.</p>}
+      </section>
+      {followed.length > 0 && <section className="section"><h2>New from sellers you follow</h2><ListingGrid items={followed} /></section>}
+    </div>
+  );
+}

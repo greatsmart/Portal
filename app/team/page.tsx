@@ -1,0 +1,59 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { PersonName } from '@/components/posts';
+import { TeamButton } from '@/components/tools';
+import { REPORT_REASONS, timeAgo } from '@/lib/catalog';
+import { isTeam, openCheckRequests, openReports } from '@/lib/data';
+
+export const metadata: Metadata = { title: 'Portal team' };
+
+export default async function Team() {
+  if (!(await isTeam())) notFound();
+  const [reports, checks] = await Promise.all([openReports(), openCheckRequests()]);
+  return (
+    <div className="wrap page">
+      <h1>Portal team</h1>
+      <section className="section">
+        <h2>Open reports</h2>
+        {reports.length ? (
+          <ul className="queue">
+            {reports.map((r) => (
+              <li key={r.id}>
+                <div>
+                  <p>
+                    <strong>{REPORT_REASONS[r.reason as keyof typeof REPORT_REASONS]}</strong>{' '}
+                    {r.listing && <Link href={`/listing/${r.listing.id}`}>{r.listing.title}</Link>}
+                    {r.request && <Link href={`/requests/${r.request.id}`}>{r.request.title}</Link>}
+                    {r.profile && <Link href={`/u/${r.profile.handle}`}>{r.profile.name}</Link>}
+                  </p>
+                  {r.details && <p>{r.details}</p>}
+                  <p className="quiet">From <Link href={`/u/${r.reporter.handle}`}>{r.reporter.name}</Link>, {timeAgo(r.created_at)}</p>
+                </div>
+                <TeamButton action="resolve_report" target={r.id} yes>Mark as dealt with</TeamButton>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty">No open reports.</p>}
+      </section>
+      <section className="section">
+        <h2>Sellers asking for a check</h2>
+        {checks.length ? (
+          <ul className="queue">
+            {checks.map((c) => (
+              <li key={c.person.id}>
+                <div>
+                  <p><Link href={`/u/${c.person.handle}`}><PersonName person={c.person} /></Link>{c.person.phone && ` (${c.person.phone})`}</p>
+                  <p>{c.note}</p>
+                  <p className="quiet">Asked {timeAgo(c.created_at)}</p>
+                </div>
+                <TeamButton action="check_seller" target={c.person.id} yes>Give Checked badge</TeamButton>
+                <TeamButton action="check_seller" target={c.person.id} yes={false}>Decline</TeamButton>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty">Nobody is waiting.</p>}
+      </section>
+    </div>
+  );
+}

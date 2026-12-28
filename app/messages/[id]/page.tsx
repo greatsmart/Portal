@@ -1,0 +1,47 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { sendMessage } from '@/app/actions';
+import { ActionForm, Submit } from '@/components/form';
+import { KeepFresh } from '@/components/live';
+import { PersonName } from '@/components/posts';
+import { timeAgo } from '@/lib/catalog';
+import { getConversation, getMessages } from '@/lib/data';
+import { requireMe } from '@/lib/guard';
+
+export const metadata: Metadata = { title: 'Conversation' };
+
+export default async function ConversationPage({ params }: PageProps<'/messages/[id]'>) {
+  const { id } = await params;
+  const person = await requireMe(`/messages/${id}`);
+  const conversation = await getConversation(id);
+  if (!conversation) notFound();
+  const messages = await getMessages(id);
+  return (
+    <div className="narrow page">
+      <p><Link href="/messages">All messages</Link></p>
+      <h1><Link href={`/u/${conversation.other.handle}`}><PersonName person={conversation.other} /></Link></h1>
+      <p className="quiet">Never pay for something you haven’t seen. <Link href="/safety">Safety advice</Link></p>
+      <ol className="chat">
+        {messages.map((m) => {
+          const about = m.listing ? { href: `/listing/${m.listing.id}`, title: m.listing.title } : m.request ? { href: `/requests/${m.request.id}`, title: m.request.title } : null;
+          return (
+            <li key={m.id} className={m.sender_id === person.id ? 'mine' : undefined}>
+              <span className="sr">{m.sender_id === person.id ? 'You' : conversation.other.name}:</span>
+              {about && <p className="about">About <Link href={about.href}>{about.title}</Link></p>}
+              <p className="body">{m.body}</p>
+              <time dateTime={m.created_at}>{timeAgo(m.created_at)}</time>
+            </li>
+          );
+        })}
+      </ol>
+      <ActionForm action={sendMessage} className="reply" clearWhenDone>
+        <input type="hidden" name="conversation" value={id} />
+        <label className="field"><span className="sr">Your message</span><textarea name="body" rows={2} maxLength={2000} required placeholder="Write a message" /></label>
+        <Submit>Send message</Submit>
+      </ActionForm>
+      <div id="newest" />
+      <KeepFresh conversation={id} newest={messages.at(-1)?.id ?? 0} />
+    </div>
+  );
+}

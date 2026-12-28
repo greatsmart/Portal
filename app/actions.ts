@@ -1,0 +1,346 @@
+'use server';
+
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { REPORT_REASONS, isCategory, isId, isUnit, safePath, toAmount, toPhone } from '@/lib/catalog';
+import { isLive } from '@/lib/supabase/config';
+import { db, myId } from '@/lib/supabase/server';
+import type { FormState } from '@/lib/types';
+
+const PREVIEW: FormState = { error: 'This is a preview, so nothing is saved yet. Sign-up and posting open when Portal launches.' };
+const SIGN_IN: FormState = { error: 'Your session has ended. Sign in again, then retry.' };
+
+const text = (form: FormData, name: string) => String(form.get(name) ?? '').replace(/\r\n/g, '\n').trim();
+const fail = (error: string): FormState => ({ error, at: Date.now() });
+const done = (message: string): FormState => ({ done: message, at: Date.now() });
+
+function explain(error: { code?: string; hint?: string | null; message: string }): FormState {
+  if (error.hint === 'too_many') return fail('You have reached the limit for now. Try again later.');
+  if (error.code === '42501') return fail('You can’t do that. The post or person may no longer be available.');
+  console.error('database error', error.code, error.message);
+  return fail('That didn’t save. Check your connection and try again.');
+}
+
+async function siteUrl() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
+  return `${h.get('x-forwarded-proto') ?? 'http'}://${host}`;
+}
+
+// Accounts --------------------------------------------------------------------
+
+export async function signUp(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const name = text(form, 'name');
+  const password = String(form.get('password') ?? '');
+  const next = safePath(form.get('next'), '/account/profile');
+  if (name.length < 2 || name.length > 60) return fail('Enter your name or business name, up to 60 characters.');
+  if (password.length < 8) return fail('Use a password of at least 8 characters.');
+  if (form.get('agree') !== 'on') return fail('Tick the box to agree to the rules before you join.');
+  const { data, error } = await (await db()).auth.signUp({
+    email: text(form, 'email'),
+    password,
+    options: { data: { name }, emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
+  });
+  if (error) {
+    if (error.code === 'user_already_exists') return fail('That email already has an account. Sign in instead.');
+    if (error.code === 'weak_password') return fail('That password is too easy to guess. Try a longer one.');
+    if (error.code === 'email_address_invalid' || error.code === 'validation_failed') return fail('Check the email address and try again.');
+    console.error('sign-up error', error.code);
+    return fail('We couldn’t create the account. Wait a minute and try again.');
+  }
+  if (!data.session) return done('Check your email. Open the link we sent you to finish joining.');
+  redirect(next);
+}
+
+export async function signIn(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const { error } = await (await db()).auth.signInWithPassword({
+    email: text(form, 'email'), password: String(form.get('password') ?? ''),
+  });
+  if (error?.code === 'email_not_confirmed') return fail('Open the link in the email we sent you first, then sign in.');
+  if (error) return fail('That email and password don’t match an account.');
+  revalidatePath('/', 'layout');
+  redirect(safePath(form.get('next')));
+}
+
+export async function signOut() {
+  if (isLive) await (await db()).auth.signOut({ scope: 'local' });
+  revalidatePath('/', 'layout');
+  redirect('/');
+}
+
+export async function sendReset(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  await (await db()).auth.resetPasswordForEmail(text(form, 'email'), {
+    redirectTo: `${await siteUrl()}/auth/callback?next=/account/password`,
+  });
+  // The same answer either way, so this form can't be used to find out who has an account.
+  return done('If that email has an account, a link to set a new password is on its way.');
+}
+
+export async function setPassword(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const password = String(form.get('password') ?? '');
+  if (password.length < 8) return fail('Use a password of at least 8 characters.');
+  const { error } = await (await db()).auth.updateUser({ password });
+  if (error?.code === 'same_password') return fail('That is already your password. Choose a different one.');
+  if (error) return fail('We couldn’t change the password. Ask for a new link and try again.');
+  return done('Password changed.');
+}
+
+export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const id = await myId();
+  if (!id) return SIGN_IN;
+  const name = text(form, 'name');
+  const handle = text(form, 'handle').toLowerCase().replace(/^@/, '');
+  const about = text(form, 'about');
+  const rawPhone = text(form, 'phone');
+  const phone = rawPhone ? toPhone(rawPhone) : null;
+  if (name.length < 2 || name.length > 60) return fail('Enter your name or business name, up to 60 characters.');
+  if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(handle)) {
+    return fail('Your Portal address needs 3 to 30 letters, numbers or hyphens, and can’t start or end with a hyphen.');
+  }
+  if (about.length > 600) return fail('Keep the description under 600 characters.');
+  if (rawPhone && !phone) return fail('Enter the phone number like 0803 123 4567, or with a country code.');
+  const trades = form.getAll('trades').filter(isCategory);
+  const { error } = await (await db()).from('profiles')
+    .update({ name, handle, about, area: text(form, 'area').slice(0, 60), phone, trades }).eq('id', id);
+  if (error?.code === '23505') return fail('Someone already uses that Portal address. Try another.');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Profile saved.');
+}
+
+export async function askForCheck(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { error } = await (await db()).from('check_requests').insert({ note: text(form, 'note').slice(0, 500) });
+  if (error && error.code !== '23505') return explain(error);
+  revalidatePath('/account/profile');
+  return done('Request sent. We will contact you to arrange the check.');
+}
+
+export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const id = await myId();
+  if (!id) return SIGN_IN;
+  if (text(form, 'confirm').toLowerCase() !== 'delete') return fail('Type the word delete to confirm.');
+  const client = await db();
+  const photos = client.storage.from('photos');
+  for (;;) {
+    const { data, error } = await photos.list(id, { limit: 100 });
+    if (error) return fail('We couldn’t remove your photos, so nothing else was deleted. Try again.');
+    if (!data.length) break;
+    const removed = await photos.remove(data.map((file) => `${id}/${file.name}`));
+    if (removed.error || !removed.data.length) return fail('We couldn’t remove your photos. Your account is still open. Try again.');
+  }
+  const { error } = await client.rpc('delete_my_account');
+  if (error) return explain(error);
+  await client.auth.signOut({ scope: 'local' });
+  revalidatePath('/', 'layout');
+  redirect('/?left=1');
+}
+
+// Listings and requests -----------------------------------------------------------
+
+export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
+  const category = form.get('category');
+  const unit = form.get('price_unit');
+  const title = text(form, 'title');
+  const description = text(form, 'description');
+  const area = text(form, 'area');
+  const price = toAmount(text(form, 'price'));
+  if (!isCategory(category)) return fail('Choose what kind of listing this is.');
+  if (title.length < 5 || title.length > 90) return fail('Write a title of 5 to 90 characters.');
+  if (Number.isNaN(price)) return fail('Write the price as a whole number in naira, like 250,000.');
+  if (!isUnit(unit)) return fail('Choose what the price covers.');
+  if (area.length < 2 || area.length > 60) return fail('Choose the area.');
+  if (description.length < 20 || description.length > 3000) return fail('Describe it in 20 to 3,000 characters.');
+  if (!isLive) return PREVIEW;
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  const photos = form.getAll('photos').map(String).filter((p) => p.startsWith(`${me}/`)).slice(0, 8);
+  const values = { category, title, description, price, price_unit: unit, area, photos };
+  const client = await db();
+  const id = text(form, 'id');
+  let saved: string;
+  if (id) {
+    const before = await client.from('listings').select('photos').eq('id', id).eq('seller_id', me).maybeSingle();
+    const { data, error } = await client.from('listings').update(values).eq('id', id).select('id').maybeSingle();
+    if (error) return explain(error);
+    if (!data) return fail('You can’t edit this listing.');
+    const dropped = (before.data?.photos as string[] | undefined ?? []).filter((p) => !photos.includes(p));
+    if (dropped.length) await client.storage.from('photos').remove(dropped);
+    saved = id;
+  } else {
+    const { data, error } = await client.from('listings').insert(values).select('id').single();
+    if (error) return explain(error);
+    saved = data.id;
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/listing/${saved}`);
+}
+
+export async function setListingStatus(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const status = form.get('status') === 'taken' ? 'taken' : 'active';
+  const { data, error } = await (await db()).from('listings').update({ status }).eq('id', text(form, 'id')).select('id');
+  if (error) return explain(error);
+  if (!data.length) return fail('You can’t change this listing.');
+  revalidatePath('/', 'layout');
+  return done(status === 'taken' ? 'Marked as taken. Buyers no longer see it in search.' : 'Your listing is showing again.');
+}
+
+export async function deleteListing(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const client = await db();
+  const { data, error } = await client.from('listings').delete().eq('id', text(form, 'id')).select('photos').maybeSingle();
+  if (error) return explain(error);
+  if (!data) return fail('You can’t delete this listing.');
+  if (data.photos.length) await client.storage.from('photos').remove(data.photos);
+  revalidatePath('/', 'layout');
+  redirect('/account');
+}
+
+export async function saveRequest(_: FormState, form: FormData): Promise<FormState> {
+  const category = form.get('category');
+  const title = text(form, 'title');
+  const details = text(form, 'details');
+  const area = text(form, 'area');
+  const budget = toAmount(text(form, 'budget'));
+  if (!isCategory(category)) return fail('Choose what you are looking for.');
+  if (title.length < 5 || title.length > 90) return fail('Say what you need in 5 to 90 characters.');
+  if (Number.isNaN(budget)) return fail('Write the budget as a whole number in naira, like 250,000.');
+  if (area.length < 2 || area.length > 60) return fail('Choose the area.');
+  if (details.length > 1500) return fail('Keep the details under 1,500 characters.');
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { data, error } = await (await db()).from('requests')
+    .insert({ category, title, details, budget, area }).select('id').single();
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  redirect(`/requests/${data.id}`);
+}
+
+export async function setRequestStatus(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const status = form.get('status') === 'closed' ? 'closed' : 'open';
+  const { data, error } = await (await db()).from('requests').update({ status }).eq('id', text(form, 'id')).select('id');
+  if (error) return explain(error);
+  if (!data.length) return fail('You can’t change this request.');
+  revalidatePath('/', 'layout');
+  return done(status === 'closed' ? 'Request closed.' : 'Request open again.');
+}
+
+export async function deleteRequest(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const { data, error } = await (await db()).from('requests').delete().eq('id', text(form, 'id')).select('id');
+  if (error) return explain(error);
+  if (!data.length) return fail('You can’t delete this request.');
+  revalidatePath('/', 'layout');
+  redirect('/account');
+}
+
+// Talking to each other -------------------------------------------------------------
+
+export async function sendMessage(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const body = text(form, 'body');
+  if (!body) return fail('Write a message first.');
+  if (body.length > 2000) return fail('Keep the message under 2,000 characters.');
+  const client = await db();
+  let conversation = text(form, 'conversation');
+  const starting = !conversation;
+  if (starting) {
+    const { data, error } = await client.rpc('open_conversation', { other: text(form, 'to') });
+    if (error) return explain(error);
+    conversation = data;
+  }
+  const listing = text(form, 'listing');
+  const request = text(form, 'request');
+  const { error } = await client.from('messages').insert({
+    conversation_id: conversation, body,
+    listing_id: isId(listing) ? listing : null, request_id: isId(request) ? request : null,
+  });
+  if (error?.code === '42501') return fail('You can’t message this person.');
+  if (error) return explain(error);
+  if (starting) {
+    revalidatePath('/', 'layout');
+    redirect(`/messages/${conversation}`);
+  }
+  await markRead(conversation);
+  revalidatePath(`/messages/${conversation}`);
+  return { done: '', at: Date.now() };
+}
+
+export async function markRead(conversation: string) {
+  const id = await myId();
+  if (!id || !isId(conversation)) return;
+  await (await db()).from('conversation_reads')
+    .upsert({ conversation_id: conversation, user_id: id, read_at: new Date().toISOString() });
+}
+
+export async function setFollow(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return fail('Sign in to follow sellers.');
+  const seller_id = text(form, 'person');
+  const table = (await db()).from('follows');
+  const { error } = form.get('on') === '1' ? await table.insert({ seller_id }) : await table.delete().eq('seller_id', seller_id);
+  if (error && error.code !== '23505') return explain(error);
+  revalidatePath('/', 'layout');
+  return {};
+}
+
+export async function setBlock(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const blocked_id = text(form, 'person');
+  const table = (await db()).from('blocks');
+  const { error } = form.get('on') === '1' ? await table.insert({ blocked_id }) : await table.delete().eq('blocked_id', blocked_id);
+  if (error && error.code !== '23505') return explain(error);
+  revalidatePath('/', 'layout');
+  return done(form.get('on') === '1' ? 'Blocked. Neither of you can message the other.' : 'Unblocked.');
+}
+
+export async function addReview(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const rating = Number(form.get('rating'));
+  const body = text(form, 'body');
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail('Choose a rating from 1 to 5.');
+  if (body.length < 10 || body.length > 1000) return fail('Write 10 to 1,000 characters about how it went.');
+  const { error } = await (await db()).from('reviews').insert({ seller_id: text(form, 'person'), rating, body });
+  if (error?.code === '23505') return fail('You have already reviewed this person.');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Review posted.');
+}
+
+export async function sendReport(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return fail('Sign in to send a report.');
+  const reason = text(form, 'reason');
+  if (!Object.hasOwn(REPORT_REASONS, reason)) return fail('Choose a reason.');
+  const column = ({ listing: 'listing_id', request: 'request_id', profile: 'profile_id' } as const)[text(form, 'kind')];
+  if (!column) return fail('Choose what to report.');
+  const { error } = await (await db()).from('reports')
+    .insert({ [column]: text(form, 'target'), reason, details: text(form, 'details').slice(0, 1000) });
+  if (error) return explain(error);
+  return done('Report sent. Thank you, we will look into it.');
+}
+
+export async function teamAction(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const { error } = await (await db()).rpc('team_action', {
+    action: text(form, 'action'), target: text(form, 'target'), yes: form.get('yes') === '1',
+  });
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Done.');
+}
