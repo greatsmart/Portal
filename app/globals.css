@@ -467,7 +467,7 @@ body:has(.reels-page) .foot, body:has(.room) .foot, body:has(.reels-page) .previ
 .room-fans { position: absolute; top: 4.1rem; left: 0.8rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; font-weight: 600; text-shadow: 0 1px 3px rgb(0 0 0 / 0.6); }
 .room-fans > span { display: inline-flex; align-items: center; gap: 0.25rem; }
 .room-fans .avatar { width: 1.5rem; height: 1.5rem; font-size: 0.55rem; }
-.room-gift { position: absolute; top: 27%; left: 0.7rem; display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.9rem 0.35rem 0.4rem; border-radius: 3rem; background: linear-gradient(90deg, #7a3fe0, rgb(122 63 224 / 0.55)); font-size: 0.88rem; line-height: 1.25; }
+.room-gift { position: absolute; top: 6.4rem; left: 0.7rem; display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.9rem 0.35rem 0.4rem; border-radius: 3rem; background: linear-gradient(90deg, #7a3fe0, rgb(122 63 224 / 0.55)); font-size: 0.88rem; line-height: 1.25; }
 .room-gift strong { display: block; }
 .room-gift b { font-size: 2.3rem; line-height: 1; }
 .room-gift em { font: 800 1.35rem/1 var(--display); font-style: normal; color: var(--lime); }
@@ -479,7 +479,7 @@ body:has(.reels-page) .foot, body:has(.room) .foot, body:has(.reels-page) .previ
 .room-bottom { position: absolute; inset: auto 0 0; display: grid; gap: 0.6rem; padding: 3rem 0.8rem 0.8rem; background: linear-gradient(transparent, rgb(6 13 21 / 0.6) 30%, rgb(6 13 21 / 0.9)); pointer-events: none; }
 .room-bottom > * { pointer-events: auto; min-width: 0; }
 .room-title { font-weight: 700; width: 80%; }
-.room-chat { display: grid; align-content: end; gap: 0.4rem; max-height: 13rem; width: 82%; overflow: hidden; font-size: 0.9rem; line-height: 1.35; -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
+.room-chat { display: grid; align-content: end; gap: 0.4rem; max-height: min(13rem, 24vh); width: 82%; overflow: hidden; font-size: 0.9rem; line-height: 1.35; -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
 .room-chat li { display: flex; gap: 0.45rem; }
 .room-chat .avatar { width: 1.7rem; height: 1.7rem; font-size: 0.6rem; }
 .room-chat p { min-width: 0; overflow-wrap: anywhere; text-shadow: 0 1px 3px rgb(0 0 0 / 0.55); }
