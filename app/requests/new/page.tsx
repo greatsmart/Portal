@@ -2,15 +2,16 @@ import type { Metadata } from 'next';
 import { saveRequest } from '@/app/actions';
 import { AreaSelect, CategorySelect } from '@/components/fields';
 import { ActionForm, Submit } from '@/components/form';
+import { PostTabs } from '@/components/posts';
 import { requireMe } from '@/lib/guard';
-import { isLive } from '@/lib/supabase/config';
 
 export const metadata: Metadata = { title: 'Post a request' };
 
 export default async function NewRequest() {
-  if (isLive) await requireMe('/requests/new');
+  await requireMe('/requests/new');
   return (
     <div className="narrow page">
+      <PostTabs now="request" />
       <h1>Post a request</h1>
       <p className="lead">Say what you need. Sellers who can help will message you.</p>
       <ActionForm action={saveRequest} className="stack">

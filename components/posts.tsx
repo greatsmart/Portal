@@ -1,33 +1,37 @@
 import Link from 'next/link';
-import { CATEGORIES, naira, priceText, timeAgo } from '@/lib/catalog';
+import { CATEGORIES, factsText, naira, priceText, timeAgo, type Category } from '@/lib/catalog';
 import { photoUrl } from '@/lib/supabase/config';
-import type { BuyerRequest, Listing, Person } from '@/lib/types';
-import { Sign } from './sign';
+import type { BuyerRequest, Listing } from '@/lib/types';
+import { Icon, KindIcon } from './icons';
+import { Avatar, Checked, PersonName } from './person';
+import { SaveButton } from './reactions';
 
-export function Checked() {
-  return (
-    <span className="checked">
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5" fill="none" stroke="currentColor" strokeWidth="2.6" /></svg>
-      Checked
-    </span>
-  );
-}
-
-export const PersonName = ({ person }: { person: Person }) => (
-  <span className="person">{person.name}{person.is_checked && <Checked />}</span>
+/** Stands in for a photo when a listing has none. */
+export const Art = ({ category, size = 72 }: { category: Category; size?: number }) => (
+  <div className={`art art-${category}`} aria-hidden="true"><KindIcon category={category} size={size} /></div>
 );
 
 export function ListingCard({ listing }: { listing: Listing }) {
+  const facts = factsText(listing);
   return (
     <li className="card">
-      {listing.photos[0]
-        ? <img className="card-photo" src={photoUrl(listing.photos[0])} alt="" loading="lazy" />
-        : <Sign category={listing.category} />}
-      <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
-      <p className="price">{priceText(listing.price, listing.price_unit)}</p>
-      <p className="quiet">{listing.area}</p>
-      <p className="card-seller"><PersonName person={listing.seller} /></p>
-      {listing.status !== 'active' && <p className="stamp">{listing.status === 'taken' ? 'Taken' : 'Hidden by Portal'}</p>}
+      <div className="card-top">
+        {listing.photos[0] ? <img src={photoUrl(listing.photos[0])} alt="" loading="lazy" /> : <Art category={listing.category} />}
+        <span className="tag">{CATEGORIES[listing.category].tag}</span>
+        {listing.status !== 'active' && <span className="tag tag-off">{listing.status === 'taken' ? 'Taken' : 'Hidden by Portal'}</span>}
+        {listing.seller.is_checked && <Checked />}
+      </div>
+      <div className="card-body">
+        <p className="price">{priceText(listing.price, listing.price_unit)}</p>
+        <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
+        <p className="quiet place"><Icon name="pin" size={16} />{listing.area}</p>
+        <div className="card-foot">
+          {facts.length > 0 ? (
+            <><span className="fact"><Icon name={listing.seats ? 'seat' : 'bed'} size={17} />{facts[0]}</span>{facts[1] && <span className="fact"><Icon name="bath" size={17} />{facts[1]}</span>}</>
+          ) : <span className="fact"><Avatar person={listing.seller} size="s" />{listing.seller.name}</span>}
+        </div>
+      </div>
+      {listing.post && <SaveButton postId={listing.post.id} saved={Boolean(listing.saved)} round />}
     </li>
   );
 }
@@ -41,18 +45,29 @@ export function RequestList({ items }: { items: BuyerRequest[] }) {
     <ul className="requests">
       {items.map((r) => (
         <li key={r.id}>
+          <span className={`request-icon art-${r.category}`}><KindIcon category={r.category} size={26} /></span>
           <div>
             <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
-            <p className="quiet">{CATEGORIES[r.category].name} in {r.area}, posted {timeAgo(r.created_at)}</p>
+            <p className="quiet"><PersonName person={r.buyer} /> in {r.area}, {timeAgo(r.created_at)}</p>
           </div>
           <p className="price">{r.budget === null ? 'Budget open' : `Up to ${naira(r.budget)}`}</p>
-          {r.status !== 'open' && <p className="stamp">{r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</p>}
+          {r.status !== 'open' && <span className="tag tag-off">{r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</span>}
         </li>
       ))}
     </ul>
   );
 }
 
+export function PostTabs({ now }: { now: 'post' | 'sell' | 'request' }) {
+  const tabs = [
+    ['post', '/post', 'photo', 'Share an update'], ['sell', '/sell', 'tag', 'Offer something'], ['request', '/requests/new', 'ask', 'Ask for something'],
+  ] as const;
+  return (
+    <nav className="tabs tabs-wide" aria-label="What are you posting?">
+      {tabs.map(([key, href, icon, name]) => <Link key={key} href={href} aria-current={now === key ? 'page' : undefined}><Icon name={icon} size={19} />{name}</Link>)}
+    </nav>
+  );
+}
 export function Pager({ path, params, page, more }: { path: string; params: Record<string, string | undefined>; page: number; more: boolean }) {
   if (page === 1 && !more) return null;
   const to = (n: number) => {

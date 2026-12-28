@@ -1,0 +1,49 @@
+import type { Category } from '@/lib/catalog';
+
+const SHAPES = {
+  home: <><path d="M3 11 12 3l9 8" /><path d="M5 9.500V21h14V9.500" /><path d="M10 21v-6h4v6" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><path d="m16.500 16.500 4.500 4.500" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  bell: <><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z" /><path d="M10 20.500a2.200 2.200 0 0 0 4 0" /></>,
+  chat: <path d="M4 5h16v11H11l-5 4v-4H4z" />,
+  heart: <path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.200-8.500 11.200-8.500 11.200z" />,
+  comment: <path d="M20.500 11.500a8 8 0 0 1-11.700 7.100L4 20l1.300-4.500A8 8 0 1 1 20.500 11.500z" />,
+  share: <><path d="M21 3 10.500 13.500" /><path d="m21 3-6.500 18-4-7.500L3 9.500z" /></>,
+  save: <path d="M6 3.500h12V21l-6-4.500L6 21z" />,
+  more: <><circle cx="5" cy="12" r="1.200" /><circle cx="12" cy="12" r="1.200" /><circle cx="19" cy="12" r="1.200" /></>,
+  close: <path d="m5 5 14 14M19 5 5 19" />,
+  left: <path d="m15 5-7 7 7 7" />,
+  right: <path d="m9 5 7 7-7 7" />,
+  pin: <><path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z" /><circle cx="12" cy="9.500" r="2.500" /></>,
+  photo: <><path d="M3 5h18v14H3z" /><path d="m3 16 5.500-5 4 4 3-2.500L21 17" /><circle cx="16" cy="9" r="1.500" /></>,
+  tag: <><path d="M3 3h9l9 9-9 9-9-9z" /><circle cx="7.500" cy="7.500" r="1.300" /></>,
+  ask: <><circle cx="12" cy="12" r="9" /><path d="M9.200 9.300a2.900 2.900 0 1 1 4 2.700c-.8.400-1.200.9-1.200 1.900" /><path d="M12 17.200v.1" /></>,
+  bed: <><path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6" /><circle cx="6.500" cy="12" r="1.800" /></>,
+  bath: <><path d="M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" /><path d="M6 12V6a2.500 2.500 0 0 1 5 0M7 19l-1 2M17 19l1 2" /></>,
+  seat: <><circle cx="9" cy="7.500" r="3.500" /><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18.500 14a6.500 6.500 0 0 1 3 6" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
+  phone: <path d="M5 3.500h4l1.500 5-2.300 1.700a12 12 0 0 0 5.600 5.600l1.700-2.300 5 1.500v4c0 1-.8 1.500-1.500 1.500C10.500 20.500 3.500 13.500 3.500 5c0-.7.500-1.500 1.500-1.500z" />,
+} as const;
+export type IconName = keyof typeof SHAPES;
+
+export const Icon = ({ name, size = 22, fill = false }: { name: IconName; size?: number; fill?: boolean }) => (
+  <svg className="icon" viewBox="0 0 24 24" width={size} height={size} fill={fill ? 'currentColor' : 'none'} stroke="currentColor"
+    strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
+);
+
+const KINDS: Record<Category, React.ReactNode> = {
+  homes_rent: <><path d="M6 30 32 9l26 21" /><path d="M13 27v26h38V27" /><path d="M27 53V38h10v15" /></>,
+  homes_sale: <><path d="M4 26 32 8l28 18" /><path d="M10 24v29h44V24" /><path d="M10 38h44M28 53V42h8v11M18 31h6M40 31h6" /></>,
+  land: <><path d="M6 48 20 18h24l14 30z" /><path d="M32 18v30M13 33h38" /></>,
+  car_hire: <><path d="M5 42V32l8-3 7-12h22l9 12 8 3v10z" /><circle cx="18" cy="43" r="6" /><circle cx="46" cy="43" r="6" /><path d="M31 17v12M15 29h35" /></>,
+  home_repair: <><path d="M12 10h26v13H12z" /><path d="M38 16h10v14H28v8" /><path d="M24 38h8v17h-8z" /></>,
+  ac_equipment: <><path d="M5 12h54v20H5z" /><path d="M11 26h42M48 18h4" /><path d="M18 39c-4 5 4 8 0 14M32 39c-4 5 4 8 0 14M46 39c-4 5 4 8 0 14" /></>,
+  car_repair: <><path d="M43 8a13 13 0 0 0-15 17L8 45a7 7 0 0 0 10 10l20-20A13 13 0 0 0 55 20l-8 8-8-3-3-8z" /></>,
+};
+
+export const KindIcon = ({ category, size = 28 }: { category: Category; size?: number }) => (
+  <svg viewBox="0 0 64 64" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {KINDS[category]}
+  </svg>
+);

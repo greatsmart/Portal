@@ -129,3 +129,112 @@ test('deleting an account removes the person and their posts', async () => {
   assert.equal(sql(`select count(*) from auth.users where id='${leaver.id}'`), '0');
   assert.equal((await guest.from('listings').select('id').eq('id', id)).data?.length, 0);
 });
+
+const postOf = (column: 'listing_id' | 'request_id', id: string) => sql(`select id from posts where ${column}='${id}'`);
+const update = async (who: Someone, body = 'Finished a tiling job today.') => {
+  const { data, error } = await who.db.from('posts').insert({ body }).select('id').single();
+  assert.ifError(error);
+  return data!.id as string;
+};
+
+test('a listing joins the feed by itself and leaves it when hidden', async () => {
+  const id = await post();
+  const feed = postOf('listing_id', id);
+  assert.equal((await guest.from('posts').select('kind, status').eq('id', feed).single()).data?.status, 'live');
+  refused(await seller.db.from('posts').delete().eq('id', feed).select('id'));
+  await seller.db.from('listings').update({ status: 'taken' }).eq('id', id);
+  assert.equal(sql(`select status from posts where id='${feed}'`), 'done');
+  await team.db.rpc('team_action', { action: 'hide_listing', target: id, yes: true });
+  refused(await guest.from('posts').select('id').eq('id', feed));
+  refused(await buyer.db.from('likes').insert({ post_id: feed }).select());
+  refused(await buyer.db.from('comments').insert({ post_id: feed, body: 'Hello' }).select());
+});
+
+test('people post updates only as themselves, and cannot set their own counts', async () => {
+  const id = await update(seller);
+  refused(await buyer.db.from('posts').insert({ body: 'Fake', author_id: seller.id }).select('id'));
+  refused(await buyer.db.from('posts').insert({ body: 'Popular', likes: 999 }).select('id'));
+  refused(await buyer.db.from('posts').insert({ body: 'Photo', photos: [`${seller.id}/a.webp`] }).select('id'));
+  refused(await buyer.db.from('posts').insert({ body: '  ' }).select('id'));
+  refused(await seller.db.from('posts').update({ likes: 999 }).eq('id', id).select('id'));
+  refused(await seller.db.from('profiles').update({ followers: 999 }).eq('id', seller.id).select('id'));
+  refused(await buyer.db.from('posts').delete().eq('id', id).select('id'));
+  refused(await guest.from('posts').insert({ body: 'Guest' }).select('id'));
+  assert.equal((await seller.db.from('posts').delete().eq('id', id).select('id')).data?.length, 1);
+});
+
+test('likes, comments and follows are counted once and alert only the other person', async () => {
+  const author = await join('Author');
+  const fan = await join('Fan');
+  const id = await update(author);
+  const numbers = () => sql(`select likes || ',' || comments from posts where id='${id}'`);
+  assert.ifError((await fan.db.from('likes').insert({ post_id: id })).error);
+  refused(await fan.db.from('likes').insert({ post_id: id }).select());
+  refused(await fan.db.from('likes').insert({ post_id: id, user_id: stranger.id }).select());
+  assert.ifError((await author.db.from('likes').insert({ post_id: id })).error);
+  assert.ifError((await fan.db.from('comments').insert({ post_id: id, body: 'Clean work.' })).error);
+  assert.equal(numbers(), '2,1');
+  assert.ifError((await fan.db.from('likes').delete().eq('post_id', id)).error);
+  assert.equal(numbers(), '1,1');
+  assert.ifError((await fan.db.from('likes').insert({ post_id: id })).error);
+  assert.ifError((await fan.db.from('follows').insert({ seller_id: author.id })).error);
+  assert.equal(sql(`select followers from profiles where id='${author.id}'`), '1');
+
+  const { data } = await author.db.from('alerts').select('kind, actor_id');
+  assert.deepEqual(data?.map((a) => a.kind).sort(), ['comment', 'follow', 'like']);
+  assert.ok(data?.every((a) => a.actor_id === fan.id));
+  assert.equal((await fan.db.from('alerts').select('id')).data?.length, 0);
+  refused(await guest.from('alerts').select('id'));
+  refused(await author.db.from('alerts').insert({ user_id: fan.id, actor_id: author.id, kind: 'like' }).select());
+  refused(await fan.db.from('alerts').update({ seen: true }).eq('user_id', author.id).select());
+  assert.equal((await author.db.from('alerts').update({ seen: true }).eq('seen', false).select('id')).data?.length, 3);
+
+  assert.ifError((await fan.db.rpc('delete_my_account')).error);
+  assert.equal(numbers(), '1,0');
+  assert.equal(sql(`select followers from profiles where id='${author.id}'`), '0');
+});
+
+test('likes and saves are private, and comments can be removed by their writer or the post owner', async () => {
+  const id = await update(seller);
+  const writer = await join('Writer');
+  assert.ifError((await writer.db.from('saves').insert({ post_id: id })).error);
+  assert.ifError((await writer.db.from('likes').insert({ post_id: id })).error);
+  for (const table of ['saves', 'likes']) {
+    refused(await seller.db.from(table).select('*').eq('user_id', writer.id));
+    refused(await guest.from(table).select('*'));
+  }
+  const comment = async () => (await writer.db.from('comments').insert({ post_id: id, body: 'How much?' }).select('id').single()).data!.id;
+  const [first, second] = [await comment(), await comment()];
+  assert.equal((await guest.from('comments').select('id').eq('post_id', id)).data?.length, 2);
+  refused(await stranger.db.from('comments').delete().eq('id', first).select('id'));
+  refused(await writer.db.from('comments').update({ body: 'Changed' }).eq('id', first).select('id'));
+  assert.equal((await writer.db.from('comments').delete().eq('id', first).select('id')).data?.length, 1);
+  assert.equal((await seller.db.from('comments').delete().eq('id', second).select('id')).data?.length, 1);
+});
+
+test('blocked people cannot like or comment', async () => {
+  const blocked = await join('Blocked');
+  const id = await update(seller);
+  assert.ifError((await seller.db.from('blocks').insert({ blocked_id: blocked.id })).error);
+  refused(await blocked.db.from('likes').insert({ post_id: id }).select());
+  refused(await blocked.db.from('comments').insert({ post_id: id, body: 'Hello' }).select());
+});
+
+test('updates and comments can be reported, and the team can take them down', async () => {
+  const id = await update(seller);
+  const { data } = await buyer.db.from('posts').insert({ body: 'Mine' }).select('id').single();
+  const comment = (await stranger.db.from('comments').insert({ post_id: data!.id, body: 'Spam' }).select('id').single()).data!.id;
+  assert.ifError((await buyer.db.from('reports').insert({ post_id: id, reason: 'scam' })).error);
+  assert.ifError((await buyer.db.from('reports').insert({ comment_id: comment, reason: 'scam' })).error);
+  refused(await buyer.db.from('reports').insert({ post_id: id, comment_id: comment, reason: 'scam' }).select('id'));
+  refused(await buyer.db.rpc('team_action', { action: 'remove_comment', target: comment, yes: true }));
+  assert.ifError((await team.db.rpc('team_action', { action: 'remove_comment', target: comment, yes: true })).error);
+  assert.equal(sql(`select count(*) from comments where id='${comment}'`), '0');
+  assert.ifError((await team.db.rpc('team_action', { action: 'hide_post', target: id, yes: true })).error);
+  refused(await guest.from('posts').select('id').eq('id', id));
+});
+
+test('a profile photo must come from your own folder', async () => {
+  assert.ifError((await seller.db.from('profiles').update({ avatar: `${seller.id}/me.webp` }).eq('id', seller.id)).error);
+  refused(await seller.db.from('profiles').update({ avatar: `${buyer.id}/me.webp` }).eq('id', seller.id).select('id'));
+});

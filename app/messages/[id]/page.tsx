@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { sendMessage } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
 import { KeepFresh } from '@/components/live';
-import { PersonName } from '@/components/posts';
+import { Avatar, PersonName } from '@/components/person';
 import { timeAgo } from '@/lib/catalog';
 import { getConversation, getMessages } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
@@ -20,7 +20,7 @@ export default async function ConversationPage({ params }: PageProps<'/messages/
   return (
     <div className="narrow page">
       <p><Link href="/messages">All messages</Link></p>
-      <h1><Link href={`/u/${conversation.other.handle}`}><PersonName person={conversation.other} /></Link></h1>
+      <div className="seller"><Avatar person={conversation.other} size="l" /><h1><Link href={`/u/${conversation.other.handle}`}><PersonName person={conversation.other} /></Link></h1></div>
       <p className="quiet">Never pay for something you haven’t seen. <Link href="/safety">Safety advice</Link></p>
       <ol className="chat">
         {messages.map((m) => {

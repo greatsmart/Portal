@@ -1,14 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { Atkinson_Hyperlegible_Next, Bowlby_One } from 'next/font/google';
+import { DM_Sans, Syne } from 'next/font/google';
 import Link from 'next/link';
-import { me, myConversations } from '@/lib/data';
+import { Icon } from '@/components/icons';
+import { NavLink } from '@/components/nav';
+import { Avatar } from '@/components/person';
+import { Notices, ViewerProvider } from '@/components/viewer';
+import { me, myConversations, unseenAlerts } from '@/lib/data';
 import { isLive } from '@/lib/supabase/config';
 import './globals.css';
 
-const body = Atkinson_Hyperlegible_Next({ subsets: ['latin', 'latin-ext'], variable: '--font-body', display: 'swap' });
-const painted = Bowlby_One({ weight: '400', subsets: ['latin'], variable: '--font-sign', display: 'swap' });
+const body = DM_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-body', display: 'swap' });
+const display = Syne({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap' });
 
-const description = 'Homes, land, cars and the people who fix them, all in Port Harcourt. Search, post what you need, or put up your own listing.';
+const description = 'See what people in Port Harcourt are renting, selling and fixing today. Follow sellers, ask questions and post what you need.';
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : 'http://localhost:3000');
 export const metadata: Metadata = {
@@ -18,45 +22,77 @@ export const metadata: Metadata = {
   openGraph: { siteName: 'Portal', type: 'website', locale: 'en_NG', description },
   robots: isLive ? undefined : { index: false },
 };
-export const viewport: Viewport = { themeColor: '#1746a2' };
+export const viewport: Viewport = { themeColor: '#0d1b2a' };
+
+const Badge = ({ n }: { n: number }) => (n > 0 ? <span className="count">{n > 99 ? '99+' : n}<span className="sr"> new</span></span> : null);
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const person = await me();
-  const unread = person ? (await myConversations()).filter((c) => c.unread).length : 0;
+  const [person, conversations, alerts] = await Promise.all([me(), myConversations(), unseenAlerts()]);
+  const unread = conversations.filter((c) => c.unread).length;
+  const viewer = person && { id: person.id, handle: person.handle, name: person.name, is_checked: person.is_checked, avatar: person.avatar };
   return (
-    <html lang="en-NG" className={`${body.variable} ${painted.variable}`}>
+    <html lang="en-NG" className={`${body.variable} ${display.variable}`}>
       <body>
-        <a className="skip" href="#main">Skip to the page</a>
-        {!isLive && (
-          <p className="preview-bar">Preview: the people and listings here are made up, and sign-up opens at launch.</p>
-        )}
-        <header className="top">
-          <Link className="logo" href="/">Portal</Link>
-          <nav aria-label="Main">
-            <Link href="/browse">Browse</Link>
-            <Link href="/requests">Requests</Link>
+        <ViewerProvider person={viewer}>
+          <a className="skip" href="#main">Skip to the page</a>
+          {!isLive && (
+            <p className="preview-bar">This is a preview. You are looking around as Ada, and everyone here is made up. Nothing you do is saved.</p>
+          )}
+          <header className="top">
+            <div className="wrap">
+              <Link className="logo" href="/">
+                <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#1a63dc" /><path d="M10 29V16a8 8 0 0 1 16 0v13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /><circle cx="18" cy="20" r="3" fill="#fff" /></svg>
+                Portal
+              </Link>
+              <nav className="top-links" aria-label="Main">
+                <NavLink href="/">Home</NavLink>
+                <NavLink href="/browse" also={['/listing']}>Explore</NavLink>
+                <NavLink href="/requests">Requests</NavLink>
+                {person && <NavLink href="/saved">Saved</NavLink>}
+              </nav>
+              <div className="top-tools">
+                {person ? (
+                  <>
+                    <NavLink className="tool tool-wide" href="/activity"><Icon name="bell" /><span className="sr">Activity</span><Badge n={alerts} /></NavLink>
+                    <NavLink className="tool" href="/messages"><Icon name="chat" /><span className="sr">Messages</span><Badge n={unread} /></NavLink>
+                    <NavLink className="tool-me tool-wide" href="/account"><Avatar person={person} size="s" /><span className="sr">Your account</span></NavLink>
+                  </>
+                ) : <Link className="button button-ghost button-small" href="/sign-in">Sign in</Link>}
+                <Link className="button button-small tool-wide" href="/post">Post</Link>
+              </div>
+            </div>
+          </header>
+          <main id="main">{children}</main>
+          <footer className="foot">
+            <div className="wrap">
+              <p className="logo">Portal</p>
+              <p>Made for Port Harcourt. Buyers and sellers deal with each other directly, and Portal never asks you for payment.</p>
+              <nav aria-label="More">
+                <Link href="/safety">Stay safe</Link>
+                <Link href="/terms">Rules</Link>
+                <Link href="/privacy">Your data</Link>
+                {!isLive && <Link href="/photo-credits">Photo credits</Link>}
+              </nav>
+            </div>
+          </footer>
+          <nav className="tabbar" aria-label="Quick links">
+            <NavLink href="/"><Icon name="home" /><span>Home</span></NavLink>
+            <NavLink href="/browse" also={['/listing']}><Icon name="search" /><span>Explore</span></NavLink>
+            <Link className="tabbar-post" href="/post"><span><Icon name="plus" size={26} /></span><span className="sr">Post</span></Link>
             {person ? (
               <>
-                <Link href="/messages">Messages{unread > 0 && <span className="count">{unread}<span className="sr"> unread</span></span>}</Link>
-                <Link href="/account">Account</Link>
+                <NavLink href="/activity"><Icon name="bell" /><span>Activity</span><Badge n={alerts} /></NavLink>
+                <NavLink href="/account"><Avatar person={person} size="s" /><span>You</span></NavLink>
               </>
-            ) : <Link href="/sign-in">Sign in</Link>}
+            ) : (
+              <>
+                <NavLink href="/requests"><Icon name="ask" /><span>Requests</span></NavLink>
+                <NavLink href="/sign-in" also={['/join']}><Icon name="user" /><span>Sign in</span></NavLink>
+              </>
+            )}
           </nav>
-          <Link className="button button-post" href="/sell">Post a listing</Link>
-        </header>
-        <main id="main">{children}</main>
-        <footer className="foot">
-          <div className="kerb" />
-          <div className="wrap">
-            <p className="logo">Portal</p>
-            <p>Made for Port Harcourt. Buyers and sellers deal with each other directly, and Portal never asks you for payment.</p>
-            <nav aria-label="More">
-              <Link href="/safety">Stay safe</Link>
-              <Link href="/terms">Rules</Link>
-              <Link href="/privacy">Your data</Link>
-            </nav>
-          </div>
-        </footer>
+          <Notices />
+        </ViewerProvider>
       </body>
     </html>
   );

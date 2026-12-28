@@ -3,10 +3,11 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { REPORT_REASONS, isCategory, isId, isUnit, safePath, toAmount, toPhone } from '@/lib/catalog';
+import { REPORT_REASONS, isCategory, isId, isUnit, safePath, toAmount, toCount, toPhone } from '@/lib/catalog';
 import { isLive } from '@/lib/supabase/config';
 import { db, myId } from '@/lib/supabase/server';
-import type { FormState } from '@/lib/types';
+import { getComments, getFeed } from '@/lib/data';
+import type { Comment, FeedFilter, FeedPage, FormState } from '@/lib/types';
 
 const PREVIEW: FormState = { error: 'This is a preview, so nothing is saved yet. Sign-up and posting open when Portal launches.' };
 const SIGN_IN: FormState = { error: 'Your session has ended. Sign in again, then retry.' };
@@ -108,10 +109,15 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
   if (about.length > 600) return fail('Keep the description under 600 characters.');
   if (rawPhone && !phone) return fail('Enter the phone number like 0803 123 4567, or with a country code.');
   const trades = form.getAll('trades').filter(isCategory);
-  const { error } = await (await db()).from('profiles')
-    .update({ name, handle, about, area: text(form, 'area').slice(0, 60), phone, trades }).eq('id', id);
+  const avatar = form.getAll('avatar').map(String).find((p) => p.startsWith(`${id}/`)) ?? null;
+  const client = await db();
+  const before = await client.from('profiles').select('avatar').eq('id', id).maybeSingle();
+  const { error } = await client.from('profiles')
+    .update({ name, handle, about, area: text(form, 'area').slice(0, 60), phone, trades, avatar }).eq('id', id);
   if (error?.code === '23505') return fail('Someone already uses that Portal address. Try another.');
   if (error) return explain(error);
+  const old = before.data?.avatar as string | null | undefined;
+  if (old && old !== avatar) await client.storage.from('photos').remove([old]);
   revalidatePath('/', 'layout');
   return done('Profile saved.');
 }
@@ -161,11 +167,13 @@ export async function saveListing(_: FormState, form: FormData): Promise<FormSta
   if (!isUnit(unit)) return fail('Choose what the price covers.');
   if (area.length < 2 || area.length > 60) return fail('Choose the area.');
   if (description.length < 20 || description.length > 3000) return fail('Describe it in 20 to 3,000 characters.');
+  const facts = { beds: toCount(text(form, 'beds')), baths: toCount(text(form, 'baths')), seats: toCount(text(form, 'seats')) };
+  if (Object.values(facts).some(Number.isNaN)) return fail('Write bedrooms, bathrooms and seats as numbers, like 3.');
   if (!isLive) return PREVIEW;
   const me = await myId();
   if (!me) return SIGN_IN;
   const photos = form.getAll('photos').map(String).filter((p) => p.startsWith(`${me}/`)).slice(0, 8);
-  const values = { category, title, description, price, price_unit: unit, area, photos };
+  const values = { category, title, description, price, price_unit: unit, area, photos, ...facts };
   const client = await db();
   const id = text(form, 'id');
   let saved: string;
@@ -281,20 +289,86 @@ export async function sendMessage(_: FormState, form: FormData): Promise<FormSta
 
 export async function markRead(conversation: string) {
   const id = await myId();
-  if (!id || !isId(conversation)) return;
+  if (!isLive || !id || !isId(conversation)) return;
   await (await db()).from('conversation_reads')
     .upsert({ conversation_id: conversation, user_id: id, read_at: new Date().toISOString() });
 }
 
-export async function setFollow(_: FormState, form: FormData): Promise<FormState> {
-  if (!isLive) return PREVIEW;
-  if (!(await myId())) return fail('Sign in to follow sellers.');
-  const seller_id = text(form, 'person');
+// The social side ---------------------------------------------------------------------
+// In the preview these succeed without saving, so people can try them. The page says so.
+
+async function mark(table: 'likes' | 'saves', post_id: string, on: boolean): Promise<FormState> {
+  if (!isLive) return {};
+  if (!(await myId())) return SIGN_IN;
+  if (!isId(post_id)) return fail('That post is no longer here.');
+  const rows = (await db()).from(table);
+  const { error } = on ? await rows.insert({ post_id }) : await rows.delete().eq('post_id', post_id);
+  return error && error.code !== '23505' ? explain(error) : {};
+}
+export const setLike = async (post: string, on: boolean) => mark('likes', post, on);
+export const setSave = async (post: string, on: boolean) => mark('saves', post, on);
+
+export async function setFollow(seller_id: string, on: boolean): Promise<FormState> {
+  if (!isLive) return {};
+  if (!(await myId())) return SIGN_IN;
+  if (!isId(seller_id)) return fail('That person is no longer on Portal.');
   const table = (await db()).from('follows');
-  const { error } = form.get('on') === '1' ? await table.insert({ seller_id }) : await table.delete().eq('seller_id', seller_id);
-  if (error && error.code !== '23505') return explain(error);
+  const { error } = on ? await table.insert({ seller_id }) : await table.delete().eq('seller_id', seller_id);
+  return error && error.code !== '23505' ? explain(error) : {};
+}
+
+export const moreFeed = async (filter: FeedFilter, before: string): Promise<FeedPage> =>
+  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), author: filter.author }, before);
+export const loadComments = async (post: string): Promise<Comment[]> => getComments(post);
+
+export async function addComment(post_id: string, input: string): Promise<{ error?: string; id?: string }> {
+  const body = input.trim();
+  if (!body || body.length > 500) return { error: 'Write a comment of up to 500 characters.' };
+  if (!isLive) return { id: crypto.randomUUID() };
+  if (!(await myId())) return SIGN_IN;
+  if (!isId(post_id)) return { error: 'That post is no longer here.' };
+  const { data, error } = await (await db()).from('comments').insert({ post_id, body }).select('id').single();
+  if (error?.code === '42501') return { error: 'You can’t comment on this post.' };
+  return error ? { error: explain(error).error } : { id: data.id };
+}
+
+export async function deleteComment(id: string): Promise<FormState> {
+  if (!isLive) return {};
+  if (!isId(id)) return fail('That comment is no longer here.');
+  const { data, error } = await (await db()).from('comments').delete().eq('id', id).select('id');
+  if (error) return explain(error);
+  return data.length ? {} : fail('You can’t delete this comment.');
+}
+
+export async function savePost(_: FormState, form: FormData): Promise<FormState> {
+  const body = text(form, 'body');
+  if (body.length > 1000) return fail('Keep your update under 1,000 characters.');
+  if (!isLive) return PREVIEW;
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  const photos = form.getAll('photos').map(String).filter((p) => p.startsWith(`${me}/`)).slice(0, 8);
+  if (!body && !photos.length) return fail('Write something or add a photo first.');
+  const { error } = await (await db()).from('posts').insert({ body, photos });
+  if (error) return explain(error);
   revalidatePath('/', 'layout');
-  return {};
+  redirect('/');
+}
+
+export async function deletePost(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const client = await db();
+  const { data, error } = await client.from('posts').delete().eq('id', text(form, 'id')).eq('kind', 'update').select('photos').maybeSingle();
+  if (error) return explain(error);
+  if (!data) return fail('You can’t delete this post.');
+  if (data.photos.length) await client.storage.from('photos').remove(data.photos);
+  revalidatePath('/', 'layout');
+  redirect('/account');
+}
+
+export async function markSeen() {
+  const id = await myId();
+  if (!isLive || !id) return;
+  await (await db()).from('alerts').update({ seen: true }).eq('user_id', id).eq('seen', false);
 }
 
 export async function setBlock(_: FormState, form: FormData): Promise<FormState> {
@@ -327,7 +401,7 @@ export async function sendReport(_: FormState, form: FormData): Promise<FormStat
   if (!(await myId())) return fail('Sign in to send a report.');
   const reason = text(form, 'reason');
   if (!Object.hasOwn(REPORT_REASONS, reason)) return fail('Choose a reason.');
-  const column = ({ listing: 'listing_id', request: 'request_id', profile: 'profile_id' } as const)[text(form, 'kind')];
+  const column = ({ listing: 'listing_id', request: 'request_id', profile: 'profile_id', post: 'post_id', comment: 'comment_id' } as const)[text(form, 'kind')];
   if (!column) return fail('Choose what to report.');
   const { error } = await (await db()).from('reports')
     .insert({ [column]: text(form, 'target'), reason, details: text(form, 'details').slice(0, 1000) });

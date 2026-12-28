@@ -1,0 +1,20 @@
+/** Sample photos, all shared under the Creative Commons Attribution 2.0 licence. */
+export const CREDITS = [
+  { file: "flat-living", title: "Park Inn Trysil Mountain Resort", by: "Trysil", url: "https://www.flickr.com/photos/trysil/6498609087/" },
+  { file: "flat-kitchen", title: "Model Apartment kitchen at Halstead Arlington", by: "ShashiBellamkonda", url: "https://www.flickr.com/photos/drbeachvacation/8869683429" },
+  { file: "flat-bedroom", title: "Another room at Singa Lodge", by: "Brian Snelson", url: "https://www.flickr.com/photos/exfordy/2976390202" },
+  { file: "highlander", title: "Парковка у пляжа #toyota #highlander", by: "Anton Nossik", url: "https://www.flickr.com/photos/dolboeb/11484238294" },
+  { file: "corolla", title: "Toyota Corolla Altis", by: "nakhon100", url: "https://www.flickr.com/photos/8058098@N07/5846000500" },
+  { file: "jeep", title: "Toyota Land Cruiser", by: "nakhon100", url: "https://www.flickr.com/photos/8058098@N07/3719529409" },
+  { file: "split-unit", title: "Air-conditioner", by: "kenkwsiu", url: "https://www.flickr.com/photos/32137198@N07/5062069447" },
+  { file: "outdoor-units", title: "Air Conditioners", by: "Schezar", url: "https://www.flickr.com/photos/rym/15310619566" },
+  { file: "land", title: "IMGP7779", by: "PWRDF", url: "https://www.flickr.com/photos/45005153@N07/8452537469" },
+  { file: "duplex", title: "Exterior Home Remodel img6", by: "Chris Lattuada", url: "https://www.flickr.com/photos/blineconstruction/5170058404" },
+  { file: "duplex-kitchen", title: "Berkeley, California", by: "Sharon Hahn Darlin", url: "https://www.flickr.com/photos/sharonhahndarlin/16567100720" },
+  { file: "bathroom", title: "Modern bathroom design without tubs", by: "Kurt Novak", url: "https://www.flickr.com/photos/dublinhomes247/9087322944" },
+  { file: "tiling", title: "The Last Tiles Laid", by: "Shane Adams", url: "https://www.flickr.com/photos/ishane/234910691" },
+  { file: "roof-tiles", title: "Roofing tiles / 瓦(かわら)", by: "TANAKA Juuyoh (田中十洋)", url: "https://www.flickr.com/photos/tanaka_juuyoh/2462494423" },
+  { file: "engine", title: "What is this perversion? ;)", by: "Funk Dooby", url: "https://www.flickr.com/photos/funkdooby/14283592393" },
+  { file: "workshop", title: "the workshop", by: "Dean+Barb", url: "https://www.flickr.com/photos/barbanddean/294590059" },
+  { file: "flood", title: "Corolla", by: "Efren Rodriguez", url: "https://www.flickr.com/photos/paperstainer/6186616950/" },
+];

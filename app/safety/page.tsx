@@ -24,9 +24,9 @@ export default function Safety() {
         <li>Pay for materials against a receipt, and pay the balance when the job is done.</li>
       </ul>
       <h2>What the Checked badge means</h2>
-      <p>The badge means we confirmed who the person is. Where we have looked at a property’s ownership papers, the listing says so. Neither is a guarantee of the deal, so do your own checks too.</p>
+      <p>The badge means we confirmed who the person is. Where we have looked at a property’s ownership papers, the listing says so. Neither is a guarantee of the deal, so do your own checks too. Likes and followers show interest, not trust.</p>
       <h2>If something feels wrong</h2>
-      <p>Stop, keep the messages and don’t pay. Use “Report” on the listing, request or profile. If you have lost money, tell your bank and the police straight away.</p>
+      <p>Stop, keep the messages and don’t pay. Use “Report” on the post, comment or profile. If you have lost money, tell your bank and the police straight away.</p>
       <p>Portal will never ask you for a payment, your password or a code sent to your phone.</p>
     </div>
   );

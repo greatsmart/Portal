@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
+import { SAMPLE_ME } from '../sample';
 import { SUPABASE_KEY, SUPABASE_URL, isLive } from './config';
 
 export const db = cache(async () => {
@@ -20,9 +21,9 @@ export const db = cache(async () => {
   });
 });
 
-/** The signed-in person's id, or null. */
+/** The signed-in person's id, or null. The preview is seen through the eyes of a made-up member. */
 export const myId = cache(async (): Promise<string | null> => {
-  if (!isLive) return null;
+  if (!isLive) return SAMPLE_ME;
   const { data } = await (await db()).auth.getClaims();
   return data?.claims.sub ?? null;
 });

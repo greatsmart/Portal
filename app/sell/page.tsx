@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
 import { ListingForm } from '@/components/listing-form';
+import { PostTabs } from '@/components/posts';
 import { requireMe } from '@/lib/guard';
-import { isLive } from '@/lib/supabase/config';
 
 export const metadata: Metadata = { title: 'Post a listing' };
 
 export default async function Sell() {
-  const person = isLive ? await requireMe('/sell') : null;
+  const person = await requireMe('/sell');
   return (
     <div className="narrow page">
+      <PostTabs now="sell" />
       <h1>Post a listing</h1>
       <p className="lead">Posting is free. Buyers message you directly.</p>
-      <ListingForm userId={person?.id ?? null} />
+      <ListingForm userId={person.id} />
     </div>
   );
 }

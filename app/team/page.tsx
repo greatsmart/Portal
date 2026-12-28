@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PersonName } from '@/components/posts';
+import { PersonName } from '@/components/person';
 import { TeamButton } from '@/components/tools';
 import { REPORT_REASONS, timeAgo } from '@/lib/catalog';
 import { isTeam, openCheckRequests, openReports } from '@/lib/data';
@@ -25,11 +25,14 @@ export default async function Team() {
                     <strong>{REPORT_REASONS[r.reason as keyof typeof REPORT_REASONS]}</strong>{' '}
                     {r.listing && <Link href={`/listing/${r.listing.id}`}>{r.listing.title}</Link>}
                     {r.request && <Link href={`/requests/${r.request.id}`}>{r.request.title}</Link>}
+                    {r.post && <Link href={`/p/${r.post.id}`}>{r.post.body.slice(0, 80) || 'Photo post'}</Link>}
+                    {r.comment && <>Comment by <Link href={`/u/${r.comment.author.handle}`}>{r.comment.author.name}</Link>: “{r.comment.body}”</>}
                     {r.profile && <Link href={`/u/${r.profile.handle}`}>{r.profile.name}</Link>}
                   </p>
                   {r.details && <p>{r.details}</p>}
                   <p className="quiet">From <Link href={`/u/${r.reporter.handle}`}>{r.reporter.name}</Link>, {timeAgo(r.created_at)}</p>
                 </div>
+                {r.comment && <TeamButton action="remove_comment" target={r.comment.id} yes>Remove comment</TeamButton>}
                 <TeamButton action="resolve_report" target={r.id} yes>Mark as dealt with</TeamButton>
               </li>
             ))}

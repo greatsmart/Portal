@@ -2,17 +2,26 @@ import 'server-only';
 import { cache } from 'react';
 import type { Category } from './catalog';
 import { isId } from './catalog';
-import { sampleListings, samplePeople, sampleRequests, sampleReviews } from './sample';
+import {
+  sampleAlerts, sampleComments, sampleConversations, sampleFollows, sampleListings, samplePeople, samplePosts, sampleRequests, sampleReviews,
+} from './sample';
 import { isLive } from './supabase/config';
 import { db, myId } from './supabase/server';
-import type { BuyerRequest, Listing, Person, Profile, Rating, Review } from './types';
+import type {
+  Alert, BuyerRequest, Comment, FeedFilter, FeedPage, Listing, Person, Post, Profile, Rating, Review,
+} from './types';
 
-const PERSON = 'id, handle, name, is_checked';
-const PROFILE = `${PERSON}, about, area, phone, trades, created_at`;
-const LISTING = `id, seller_id, category, title, description, price, price_unit, area, photos, status, papers_checked, created_at,
-  seller:profiles!listings_seller_id_fkey(${PERSON}, phone)`;
-const REQUEST = `id, buyer_id, category, title, details, budget, area, status, created_at,
-  buyer:profiles!requests_buyer_id_fkey(${PERSON})`;
+const PERSON = 'id, handle, name, is_checked, avatar';
+const PROFILE = `${PERSON}, about, area, phone, trades, followers, created_at`;
+const LISTING_BRIEF = 'id, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats';
+const LISTING = `${LISTING_BRIEF}, seller_id, status, created_at,
+  seller:profiles!listings_seller_id_fkey(${PERSON}, phone), post:posts!posts_listing_id_fkey(id)`;
+const REQUEST_BRIEF = 'id, category, title, details, budget, area';
+const REQUEST = `${REQUEST_BRIEF}, buyer_id, status, created_at,
+  buyer:profiles!requests_buyer_id_fkey(${PERSON}), post:posts!posts_request_id_fkey(id)`;
+const POST = `id, kind, body, photos, status, likes, comments, created_at,
+  author:profiles!posts_author_id_fkey(${PERSON}, phone),
+  listing:listings!posts_listing_id_fkey(${LISTING_BRIEF}), request:requests!posts_request_id_fkey(${REQUEST_BRIEF})`;
 export const PAGE_SIZE = 18;
 
 /** Throws on a database error, so a failure shows the error page and never looks like "nothing found". */
@@ -21,8 +30,107 @@ function rows<T>(result: { data: unknown; error: { message: string } | null }): 
   return result.data as T;
 }
 
+// The feed ------------------------------------------------------------------------
+
+const FEED_SIZE = 10;
+
+/** Which of these posts the signed-in person has liked or saved. */
+async function marks(table: 'likes' | 'saves', postIds: string[]): Promise<Set<string>> {
+  if (!postIds.length || !(await myId())) return new Set();
+  const found = rows<{ post_id: string }[]>(await (await db()).from(table).select('post_id').in('post_id', postIds));
+  return new Set(found.map((row) => row.post_id));
+}
+async function withMarks(posts: Post[]): Promise<Post[]> {
+  const ids = posts.map((p) => p.id);
+  const [liked, saved] = await Promise.all([marks('likes', ids), marks('saves', ids)]);
+  return posts.map((p) => ({ ...p, liked: liked.has(p.id), saved: saved.has(p.id) }));
+}
+async function withSaves(listings: Listing[]): Promise<Listing[]> {
+  const saved = await marks('saves', listings.flatMap((l) => l.post?.id ?? []));
+  return listings.map((l) => ({ ...l, saved: Boolean(l.post && saved.has(l.post.id)) }));
+}
+async function followedIds(): Promise<string[]> {
+  if (!isLive) return sampleFollows;
+  if (!(await myId())) return [];
+  return rows<{ seller_id: string }[]>(await (await db()).from('follows').select('seller_id').limit(500)).map((f) => f.seller_id);
+}
+
+/** Newest first. `before` is the time of the last post already shown. */
+export async function getFeed(filter: FeedFilter = {}, before?: string, size = FEED_SIZE): Promise<FeedPage> {
+  const followed = filter.following ? await followedIds() : null;
+  if (!isLive) {
+    const found = samplePosts.filter((p) => (!followed || followed.includes(p.author.id)) && (!filter.saved || p.saved)
+      && (!filter.author || p.author.id === filter.author) && (!before || p.created_at < before));
+    return { items: found.slice(0, size), more: found.length > size };
+  }
+  const client = await db();
+  let query = client.from('posts').select(POST);
+  if (filter.saved) {
+    const saves = rows<{ post_id: string }[]>(await client.from('saves').select('post_id').order('created_at', { ascending: false }).limit(200));
+    query = query.in('id', saves.map((s) => s.post_id));
+  } else {
+    query = query.eq('status', 'live');
+  }
+  if (followed) query = query.in('author_id', followed);
+  if (filter.author) query = query.eq('author_id', filter.author);
+  if (before) query = query.lt('created_at', before);
+  const items = rows<Post[]>(await query.order('created_at', { ascending: false }).limit(size + 1));
+  return { items: await withMarks(items.slice(0, size)), more: items.length > size };
+}
+
+export const getPost = cache(async (id: string): Promise<Post | null> => {
+  if (!isId(id)) return null;
+  if (!isLive) return samplePosts.find((p) => p.id === id) ?? null;
+  const post = rows<Post | null>(await (await db()).from('posts').select(POST).eq('id', id).maybeSingle());
+  return post && (await withMarks([post]))[0];
+});
+
+export async function getComments(postId: string): Promise<Comment[]> {
+  if (!isId(postId)) return [];
+  if (!isLive) return sampleComments[postId] ?? [];
+  const newest = rows<Comment[]>(await (await db()).from('comments')
+    .select(`id, body, created_at, author:profiles!comments_author_id_fkey(${PERSON})`)
+    .eq('post_id', postId).order('created_at', { ascending: false }).limit(200));
+  return newest.reverse();
+}
+
+/** Sellers the person doesn't follow yet, most followed first. */
+export async function sellersToFollow(size = 4): Promise<Profile[]> {
+  const [id, followed] = await Promise.all([myId(), followedIds()]);
+  const skip = id ? [...followed, id] : followed;
+  if (!isLive) return samplePeople.filter((p) => p.trades.length && !skip.includes(p.id)).slice(0, size);
+  let query = (await db()).from('profiles').select(PROFILE).neq('trades', '{}');
+  if (skip.length) query = query.not('id', 'in', `(${skip.join(',')})`);
+  return rows(await query.order('followers', { ascending: false }).order('id').limit(size));
+}
+
+export async function findPeople(q: string, size = 6): Promise<Profile[]> {
+  const words = q.replace(/[^\p{L}\p{N} ]/gu, ' ').trim();
+  if (words.length < 2) return [];
+  if (!isLive) return samplePeople.filter((p) => p.name.toLowerCase().includes(words.toLowerCase())).slice(0, size);
+  return rows(await (await db()).from('profiles').select(PROFILE).ilike('name', `%${words}%`)
+    .order('followers', { ascending: false }).limit(size));
+}
+
+export async function getAlerts(): Promise<Alert[]> {
+  if (!isLive) return sampleAlerts;
+  return rows(await (await db()).from('alerts').select(`id, kind, seen, created_at,
+    actor:profiles!alerts_actor_id_fkey(${PERSON}), comment:comments!alerts_comment_id_fkey(body),
+    post:posts!alerts_post_id_fkey(id, kind, body, listing:listings!posts_listing_id_fkey(id, title), request:requests!posts_request_id_fkey(id, title))`)
+    .order('id', { ascending: false }).limit(60));
+}
+export async function unseenAlerts(): Promise<number> {
+  if (!isLive) return sampleAlerts.filter((a) => !a.seen).length;
+  if (!(await myId())) return 0;
+  const { count, error } = await (await db()).from('alerts').select('id', { count: 'exact', head: true }).eq('seen', false);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+// Listings, requests and people ---------------------------------------------------------
+
 export type Filters = {
-  q?: string; category?: Category; area?: string; min?: number; max?: number;
+  q?: string; categories?: Category[]; area?: string; min?: number; max?: number;
   sort?: 'new' | 'low' | 'high'; page?: number;
 };
 
@@ -32,7 +140,7 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
     const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
     const found = sampleListings.filter((l) => {
       const text = `${l.title} ${l.area} ${l.description}`.toLowerCase();
-      return (!f.category || l.category === f.category) && (!f.area || l.area === f.area)
+      return (!f.categories || f.categories.includes(l.category)) && (!f.area || l.area === f.area)
         && (f.min === undefined || (l.price ?? -1) >= f.min) && (f.max === undefined || (l.price ?? Infinity) <= f.max)
         && words.every((w) => text.includes(w));
     });
@@ -42,13 +150,13 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
   }
   let query = (await db()).from('listings').select(LISTING).eq('status', 'active');
   if (f.q) query = query.textSearch('search', f.q, { type: 'websearch', config: 'english' });
-  if (f.category) query = query.eq('category', f.category);
+  if (f.categories) query = query.in('category', f.categories);
   if (f.area) query = query.eq('area', f.area);
   if (f.min !== undefined) query = query.gte('price', f.min);
   if (f.max !== undefined) query = query.lte('price', f.max);
   if (f.sort === 'low' || f.sort === 'high') query = query.order('price', { ascending: f.sort === 'low', nullsFirst: false });
   const items = rows<Listing[]>(await query.order('created_at', { ascending: false }).order('id').range(from, from + size));
-  return { items: items.slice(0, size), more: items.length > size };
+  return { items: await withSaves(items.slice(0, size)), more: items.length > size };
 }
 
 export const getListing = cache(async (id: string): Promise<Listing | null> => {
@@ -61,7 +169,7 @@ export async function listingsBy(sellerId: string, own = false): Promise<Listing
   if (!isLive) return sampleListings.filter((l) => l.seller_id === sellerId);
   let query = (await db()).from('listings').select(LISTING).eq('seller_id', sellerId);
   if (!own) query = query.eq('status', 'active');
-  return rows(await query.order('created_at', { ascending: false }).limit(100));
+  return withSaves(rows(await query.order('created_at', { ascending: false }).limit(100)));
 }
 
 export async function findRequests(
@@ -86,6 +194,7 @@ export const getRequest = cache(async (id: string): Promise<BuyerRequest | null>
 });
 
 export async function requestsBy(buyerId: string): Promise<BuyerRequest[]> {
+  if (!isLive) return sampleRequests.filter((r) => r.buyer_id === buyerId);
   return rows(await (await db()).from('requests').select(REQUEST).eq('buyer_id', buyerId)
     .order('created_at', { ascending: false }).limit(100));
 }
@@ -99,11 +208,12 @@ export const getProfile = cache(async (handle: string): Promise<Profile | null> 
 export const me = cache(async (): Promise<Profile | null> => {
   const id = await myId();
   if (!id) return null;
+  if (!isLive) return samplePeople.find((p) => p.id === id) ?? null;
   return rows(await (await db()).from('profiles').select(PROFILE).eq('id', id).maybeSingle());
 });
 
 export const isTeam = cache(async (): Promise<boolean> => {
-  if (!(await myId())) return false;
+  if (!isLive || !(await myId())) return false;
   return rows(await (await db()).rpc('is_team'));
 });
 
@@ -125,6 +235,7 @@ export async function getRating(sellerId: string): Promise<Rating | null> {
 export async function relationTo(sellerId: string) {
   const id = await myId();
   if (!id || id === sellerId) return { follows: false, blocks: false, canReview: false };
+  if (!isLive) return { follows: sampleFollows.includes(sellerId), blocks: false, canReview: false };
   const client = await db();
   const [follow, block, allowed, review] = await Promise.all([
     client.from('follows').select('seller_id').eq('seller_id', sellerId).maybeSingle(),
@@ -135,43 +246,48 @@ export async function relationTo(sellerId: string) {
   return { follows: Boolean(rows(follow)), blocks: Boolean(rows(block)), canReview: rows<boolean>(allowed) && !rows(review) };
 }
 
-export async function followedListings(): Promise<Listing[]> {
-  const client = await db();
-  const followed = rows<{ seller_id: string }[]>(await client.from('follows').select('seller_id').limit(500));
-  if (!followed.length) return [];
-  return rows(await client.from('listings').select(LISTING).eq('status', 'active')
-    .in('seller_id', followed.map((f) => f.seller_id)).order('created_at', { ascending: false }).limit(12));
-}
-
 // Messages ------------------------------------------------------------------
 
 type ConversationRow = {
   id: string; last_message_at: string; low: Person; high: Person; reads: { read_at: string }[];
+  latest: { body: string; sender_id: string }[];
 };
-export type Conversation = { id: string; last_message_at: string; other: Person; unread: boolean };
+export type Conversation = { id: string; last_message_at: string; other: Person; unread: boolean; latest: { body: string; mine: boolean } | null };
 const CONVERSATION = `id, last_message_at, low:profiles!conversations_low_id_fkey(${PERSON}),
-  high:profiles!conversations_high_id_fkey(${PERSON}), reads:conversation_reads(read_at)`;
+  high:profiles!conversations_high_id_fkey(${PERSON}), reads:conversation_reads(read_at), latest:messages(body, sender_id)`;
 
 const toConversation = (row: ConversationRow, id: string): Conversation => ({
   id: row.id,
   last_message_at: row.last_message_at,
   other: row.low.id === id ? row.high : row.low,
   unread: !row.reads[0] || new Date(row.reads[0].read_at) < new Date(row.last_message_at),
+  latest: row.latest[0] ? { body: row.latest[0].body, mine: row.latest[0].sender_id === id } : null,
 });
+const sampleConversation = ({ messages, ...c }: (typeof sampleConversations)[number]): Conversation => {
+  const last = messages[messages.length - 1];
+  return { ...c, latest: { body: last.body, mine: last.sender_id !== c.other.id } };
+};
 
 export const myConversations = cache(async (): Promise<Conversation[]> => {
   const id = await myId();
   if (!id) return [];
+  if (!isLive) return sampleConversations.map(sampleConversation);
   const found = rows<ConversationRow[]>(await (await db()).from('conversations').select(CONVERSATION)
-    .order('last_message_at', { ascending: false }).limit(100));
+    .order('last_message_at', { ascending: false }).limit(100)
+    .order('id', { referencedTable: 'latest', ascending: false }).limit(1, { referencedTable: 'latest' }));
   return found.map((row) => toConversation(row, id));
 });
 
 export async function getConversation(conversationId: string): Promise<Conversation | null> {
   const id = await myId();
   if (!id || !isId(conversationId)) return null;
+  if (!isLive) {
+    const found = sampleConversations.find((c) => c.id === conversationId);
+    return found ? sampleConversation(found) : null;
+  }
   const row = rows<ConversationRow | null>(await (await db()).from('conversations').select(CONVERSATION)
-    .eq('id', conversationId).maybeSingle());
+    .eq('id', conversationId)
+    .order('id', { referencedTable: 'latest', ascending: false }).limit(1, { referencedTable: 'latest' }).maybeSingle());
   return row && toConversation(row, id);
 }
 
@@ -180,8 +296,9 @@ export type Message = {
   listing: { id: string; title: string } | null; request: { id: string; title: string } | null;
 };
 export async function getMessages(conversationId: string): Promise<Message[]> {
+  if (!isLive) return sampleConversations.find((c) => c.id === conversationId)?.messages ?? [];
   const latest = rows<Message[]>(await (await db()).from('messages')
-    .select('id, sender_id, body, created_at, listing:listings(id, title), request:requests(id, title)')
+    .select('id, sender_id, body, created_at, listing:listings!messages_listing_id_fkey(id, title), request:requests!messages_request_id_fkey(id, title)')
     .eq('conversation_id', conversationId).order('id', { ascending: false }).limit(200));
   return latest.reverse();
 }
@@ -191,11 +308,14 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
 export type Report = {
   id: string; reason: string; details: string; created_at: string; reporter: Person;
   profile: Person | null; listing: { id: string; title: string } | null; request: { id: string; title: string } | null;
+  post: { id: string; body: string } | null; comment: { id: string; body: string; post_id: string; author: Person } | null;
 };
 export async function openReports(): Promise<Report[]> {
   return rows(await (await db()).from('reports').select(`id, reason, details, created_at,
     reporter:profiles!reports_reporter_id_fkey(${PERSON}), profile:profiles!reports_profile_id_fkey(${PERSON}),
-    listing:listings(id, title), request:requests(id, title)`)
+    listing:listings!reports_listing_id_fkey(id, title), request:requests!reports_request_id_fkey(id, title),
+    post:posts!reports_post_id_fkey(id, body),
+    comment:comments!reports_comment_id_fkey(id, body, post_id, author:profiles!comments_author_id_fkey(${PERSON}))`)
     .eq('resolved', false).order('created_at').limit(100));
 }
 export type CheckRequest = { note: string; created_at: string; person: Person & { phone: string | null } };
@@ -206,6 +326,6 @@ export async function openCheckRequests(): Promise<CheckRequest[]> {
 }
 export async function askedForCheck(): Promise<boolean> {
   const id = await myId();
-  if (!id) return false;
+  if (!isLive || !id) return false;
   return Boolean(rows(await (await db()).from('check_requests').select('user_id').eq('user_id', id).maybeSingle()));
 }

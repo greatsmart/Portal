@@ -17,12 +17,12 @@ export default function Terms() {
       </ul>
       <h2>Everyone</h2>
       <ul>
-        <li>No scams, stolen goods, threats or spam.</li>
-        <li>No fake reviews, and no payment for reviews.</li>
+        <li>No scams, stolen goods, threats, insults or spam, in posts, comments or messages.</li>
+        <li>No fake reviews, and no payment for reviews, likes or followers.</li>
         <li>One account for each person or business.</li>
       </ul>
       <h2>When rules are broken</h2>
-      <p>We can hide posts, remove a badge or close an account. We may share information with the police when the law requires it.</p>
+      <p>We can hide posts, delete comments, remove a badge or close an account. We may share information with the police when the law requires it.</p>
     </div>
   );
 }

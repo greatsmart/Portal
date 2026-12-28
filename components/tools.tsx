@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { REPORT_REASONS } from '@/lib/catalog';
-import { sendMessage, sendReport, teamAction } from '@/app/actions';
+import { deletePost, sendMessage, sendReport, teamAction } from '@/app/actions';
 import { isLive } from '@/lib/supabase/config';
 import { ActionForm, Submit } from './form';
+import { QuickAsks } from './quick-asks';
 
 export function MessageBox({ to, name, about, id, signedIn, here, starter }: {
   to: string; name: string; about?: 'listing' | 'request'; id?: string; signedIn: boolean; here: string; starter?: string;
@@ -18,15 +19,18 @@ export function MessageBox({ to, name, about, id, signedIn, here, starter }: {
         <span className="label">Message {name}</span>
         <textarea name="body" rows={3} maxLength={2000} required defaultValue={starter} />
       </label>
+      {about === 'listing' && <QuickAsks />}
       <Submit className="button button-wide">Send message</Submit>
     </ActionForm>
   );
 }
 
-export function ReportBox({ kind, target }: { kind: 'listing' | 'request' | 'profile'; target: string }) {
+const KIND_NAMES = { listing: 'listing', request: 'request', profile: 'person', post: 'post', comment: 'comment' };
+
+export function ReportBox({ kind, target, open = false, short = false }: { kind: keyof typeof KIND_NAMES; target: string; open?: boolean; short?: boolean }) {
   return (
-    <details className="report">
-      <summary>Report this {kind === 'profile' ? 'person' : kind}</summary>
+    <details className="report" open={open}>
+      <summary>{short ? 'Report' : `Report this ${KIND_NAMES[kind]}`}</summary>
       <ActionForm action={sendReport} className="stack" clearWhenDone>
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="target" value={target} />
@@ -44,6 +48,16 @@ export function ReportBox({ kind, target }: { kind: 'listing' | 'request' | 'pro
         <Submit className="button button-quiet">Send report</Submit>
       </ActionForm>
     </details>
+  );
+}
+
+export function DeletePost({ id }: { id: string }) {
+  return (
+    <ActionForm action={deletePost} className="stack">
+      <input type="hidden" name="id" value={id} />
+      <p>This removes the post, its photos and its comments for good.</p>
+      <Submit className="button button-stop">Delete post</Submit>
+    </ActionForm>
   );
 }
 

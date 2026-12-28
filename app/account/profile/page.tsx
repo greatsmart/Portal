@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { askForCheck, deleteAccount, saveProfile } from '@/app/actions';
 import { AreaSelect } from '@/components/fields';
 import { ActionForm, Submit } from '@/components/form';
+import { PhotoPicker } from '@/components/photo-picker';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/catalog';
 import { askedForCheck } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
@@ -16,6 +17,7 @@ export default async function EditProfile() {
       <h1>Your profile</h1>
       <p className="lead">This is the page people see when you say “find me on Portal”.</p>
       <ActionForm action={saveProfile} className="stack">
+        <PhotoPicker userId={person.id} initial={person.avatar ? [person.avatar] : []} name="avatar" max={1} label="Your picture" hint="Your face or your logo. A square picture works best." />
         <label className="field"><span className="label">Name or business name</span><input name="name" required minLength={2} maxLength={60} defaultValue={person.name} /></label>
         <label className="field"><span className="label">Portal address</span><span className="hint">The end of your page’s link: /u/{person.handle}</span><input name="handle" required minLength={3} maxLength={30} autoCapitalize="none" spellCheck={false} defaultValue={person.handle} /></label>
         <fieldset className="ticks">
@@ -47,7 +49,7 @@ export default async function EditProfile() {
         <details>
           <summary>Delete my account</summary>
           <ActionForm action={deleteAccount} className="stack">
-            <p>This deletes your profile, listings, photos, requests, reviews and all your conversations. It can’t be undone.</p>
+            <p>This deletes your profile, posts, listings, photos, requests, comments, reviews and all your conversations. It can’t be undone.</p>
             <label className="field"><span className="label">Type “delete” to confirm</span><input name="confirm" autoComplete="off" required /></label>
             <Submit className="button button-stop">Delete my account</Submit>
           </ActionForm>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PersonName } from '@/components/posts';
+import { Avatar, PersonName } from '@/components/person';
 import { timeAgo } from '@/lib/catalog';
 import { myConversations } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
@@ -17,8 +17,12 @@ export default async function Messages() {
         <ul className="inbox">
           {conversations.map((c) => (
             <li key={c.id} data-unread={c.unread || undefined}>
-              <Link href={`/messages/${c.id}`} prefetch={false}><PersonName person={c.other} /></Link>
-              <span className="quiet">{c.unread ? 'New message, ' : ''}{timeAgo(c.last_message_at)}</span>
+              <Avatar person={c.other} />
+              <div>
+                <Link href={`/messages/${c.id}`} prefetch={false}><PersonName person={c.other} /></Link>
+                {c.latest && <p>{c.latest.mine && 'You: '}{c.latest.body}</p>}
+              </div>
+              <span className="quiet">{timeAgo(c.last_message_at)}{c.unread && <span className="sr">, new message</span>}</span>
             </li>
           ))}
         </ul>

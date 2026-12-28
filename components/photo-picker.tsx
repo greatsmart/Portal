@@ -4,8 +4,6 @@ import { useRef, useState } from 'react';
 import { browserDb } from '@/lib/supabase/browser';
 import { isLive, photoUrl } from '@/lib/supabase/config';
 
-const MAX = 8;
-
 /** Shrinks a phone photo before upload. Redrawing it also removes the location stored inside the file. */
 async function shrink(file: File): Promise<Blob> {
   const image = await createImageBitmap(file);
@@ -20,7 +18,9 @@ async function shrink(file: File): Promise<Blob> {
   return blob;
 }
 
-export function PhotoPicker({ userId, initial = [] }: { userId: string | null; initial?: string[] }) {
+export function PhotoPicker({ userId, initial = [], name = 'photos', max = 8, label = 'Photos', hint }: {
+  userId: string | null; initial?: string[]; name?: string; max?: number; label?: string; hint?: string;
+}) {
   const [photos, setPhotos] = useState(initial);
   const [busy, setBusy] = useState(0);
   const [error, setError] = useState('');
@@ -29,8 +29,8 @@ export function PhotoPicker({ userId, initial = [] }: { userId: string | null; i
   async function add(files: File[]) {
     setError('');
     if (!isLive || !userId) return setError('Photos can be added when Portal launches.');
-    const chosen = files.slice(0, MAX - photos.length);
-    if (chosen.length < files.length) setError(`A listing can have up to ${MAX} photos.`);
+    const chosen = files.slice(0, max - photos.length);
+    if (chosen.length < files.length) setError(`You can add up to ${max} photo${max === 1 ? '' : 's'}.`);
     setBusy(chosen.length);
     for (const file of chosen) {
       try {
@@ -48,14 +48,14 @@ export function PhotoPicker({ userId, initial = [] }: { userId: string | null; i
 
   return (
     <div className="field">
-      <span className="label" id="photos-label">Photos</span>
-      <p className="hint">Up to {MAX}. The first one is the cover. Without photos, your listing shows a painted sign.</p>
+      <span className="label" id={`${name}-label`}>{label}</span>
+      {hint && <p className="hint">{hint}</p>}
       {photos.length > 0 && (
         <ul className="photo-row">
           {photos.map((path, i) => (
             <li key={path}>
               <img src={photoUrl(path)} alt={`Photo ${i + 1}`} />
-              <input type="hidden" name="photos" value={path} />
+              <input type="hidden" name={name} value={path} />
               <button type="button" onClick={() => setPhotos(photos.filter((p) => p !== path))}>
                 Remove<span className="sr"> photo {i + 1}</span>
               </button>
@@ -63,13 +63,13 @@ export function PhotoPicker({ userId, initial = [] }: { userId: string | null; i
           ))}
         </ul>
       )}
-      {photos.length < MAX && (
+      {photos.length < max && (
         <button type="button" className="button button-quiet" disabled={busy > 0} onClick={() => input.current?.click()}>
-          {busy > 0 ? `Adding ${busy} photo${busy === 1 ? '' : 's'}…` : 'Add photos'}
+          {busy > 0 ? `Adding ${busy} photo${busy === 1 ? '' : 's'}…` : (max > 1 ? 'Add photos' : 'Add a photo')}
         </button>
       )}
       <input
-        ref={input} type="file" accept="image/*" multiple hidden aria-labelledby="photos-label"
+        ref={input} type="file" accept="image/*" multiple={max > 1} hidden aria-labelledby={`${name}-label`}
         onChange={(event) => { void add([...(event.target.files ?? [])]); event.target.value = ''; }}
       />
       {error && <p className="notice notice-bad" role="alert">{error}</p>}

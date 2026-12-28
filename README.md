@@ -6,7 +6,8 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 
 ## What it does
 
-- **Listings** with photos, prices, areas, search and filters. A listing without a photo shows a painted sign.
+- **A feed** of updates, listings and requests, with likes, comments, saves, sharing, following and activity alerts.
+- **Listings** with photos, prices, areas, search and filters. A listing without a photo shows a coloured picture for its kind.
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.
 - **Messages** on the site, plus WhatsApp and Call buttons for sellers who add a phone number.
@@ -14,7 +15,7 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 
 ## Preview and live
 
-Without a database the site runs as a **preview**: sample listings from `lib/sample.ts`, and nothing can be posted. Setting the two Supabase variables in `.env.example` makes it live.
+Without a database the site runs as a **preview**: sample people and posts from `lib/sample.ts`. Visitors look around as a made-up member, and likes, saves and comments stay in their own browser until they leave. Nothing can be posted. Setting the two Supabase variables in `.env.example` makes it live.
 
 ### Going live
 
@@ -42,3 +43,5 @@ You need Node.js 22 and pnpm. The live version also needs Docker for a local dat
 | `pnpm typecheck` | Checks types |
 
 Access rules live in the database, in `supabase/migrations/`. Add a new migration for every change, and a test for every new rule.
+
+The sample photos in `public/sample/` are free to use with credit. `/photo-credits` names the photographers, so keep that page for as long as the photos are there.

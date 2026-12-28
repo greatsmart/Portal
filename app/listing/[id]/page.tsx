@@ -3,11 +3,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { deleteListing, setListingStatus } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
-import { PersonName } from '@/components/posts';
-import { Sign } from '@/components/sign';
+import { Comments } from '@/components/comments';
+import { Gallery } from '@/components/gallery';
+import { Icon } from '@/components/icons';
+import { Avatar, PersonName } from '@/components/person';
+import { PostActions } from '@/components/post-card';
+import { Art, ListingGrid } from '@/components/posts';
+import { FollowButton } from '@/components/reactions';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
-import { getListing, getRating, isTeam } from '@/lib/data';
+import { CATEGORIES, count, factsText, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
+import { findListings, getComments, getListing, getPost, getRating, isTeam, relationTo } from '@/lib/data';
 import { photoUrl } from '@/lib/supabase/config';
 import { myId } from '@/lib/supabase/server';
 
@@ -24,25 +29,36 @@ export async function generateMetadata({ params }: PageProps<'/listing/[id]'>): 
 export default async function ListingPage({ params }: PageProps<'/listing/[id]'>) {
   const listing = await getListing((await params).id);
   if (!listing) notFound();
-  const [mine, rating, team] = await Promise.all([myId(), getRating(listing.seller_id), isTeam()]);
+  const postId = listing.post?.id ?? '';
+  const [mine, rating, team, post, comments, relation, similar] = await Promise.all([
+    myId(), getRating(listing.seller_id), isTeam(), getPost(postId), getComments(postId), relationTo(listing.seller_id),
+    findListings({ categories: [listing.category] }, 5),
+  ]);
+  const others = similar.items.filter((l) => l.id !== listing.id).slice(0, 4);
+  const facts = factsText(listing);
   const own = mine === listing.seller_id;
   const info = CATEGORIES[listing.category];
   const { seller } = listing;
   const hello = `Hello, I saw “${listing.title}” on Portal. Is it still available?`;
 
   return (
-    <div className="wrap page two">
+    <div className="wrap page">
+    <div className="two">
       <article>
-        {listing.photos.length ? (
-          <ul className="gallery">
-            {listing.photos.map((path, i) => (
-              <li key={path}><a href={photoUrl(path)}><img src={photoUrl(path)} alt={`${listing.title}, photo ${i + 1} of ${listing.photos.length}`} /></a></li>
-            ))}
-          </ul>
-        ) : <Sign category={listing.category} large />}
+        <div className="hero-photo">
+          {listing.photos.length ? <Gallery photos={listing.photos} alt={listing.title} first /> : <Art category={listing.category} size={150} />}
+        </div>
+        {post && (
+          <PostActions post={post} title={listing.title}>
+            <a className="act" href="#comments"><Icon name="comment" />{post.comments > 0 ? count(post.comments) : 'Comment'}</a>
+          </PostActions>
+        )}
         <p className="quiet"><Link href={`/browse?category=${listing.category}`}>{info.name}</Link> in {listing.area}, posted {timeAgo(listing.created_at)}</p>
         <h1>{listing.title}</h1>
         <p className="price price-large">{priceText(listing.price, listing.price_unit)}</p>
+        {facts.length > 0 && (
+          <ul className="facts">{facts.map((fact, i) => <li key={fact}><Icon name={listing.seats ? 'seat' : i === 0 && listing.beds ? 'bed' : 'bath'} />{fact}</li>)}</ul>
+        )}
         {listing.status === 'taken' && <p className="notice notice-bad">This one has been taken.</p>}
         {listing.status === 'hidden' && <p className="notice notice-bad">Portal has hidden this listing while we look into a report.</p>}
         {listing.papers_checked && (
@@ -50,10 +66,20 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         )}
         <div className="prose">{listing.description.split(/\n{2,}/).map((part, i) => <p key={i}>{part}</p>)}</div>
         <aside className="advice"><h2>Before you pay</h2><p>{info.advice}</p><Link href="/safety">More safety advice</Link></aside>
+        {post && (
+          <section className="talk" id="comments">
+            <h2>Questions and comments</h2>
+            <Comments postId={post.id} owner={listing.seller_id} initial={comments} />
+          </section>
+        )}
       </article>
 
       <aside className="panel">
-        <h2><Link href={`/u/${seller.handle}`}><PersonName person={seller} /></Link></h2>
+        <div className="seller">
+          <Avatar person={seller} size="l" />
+          <h2><Link href={`/u/${seller.handle}`}><PersonName person={seller} /></Link></h2>
+          {!own && <FollowButton person={seller} follows={relation.follows} />}
+        </div>
         <p className="quiet">{rating ? `${rating.average.toFixed(1)} out of 5 from ${rating.total} review${rating.total === 1 ? '' : 's'}` : 'No reviews yet'}</p>
         {own ? (
           <div className="stack">
@@ -83,7 +109,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
                 <MessageBox to={seller.id} name={seller.name} about="listing" id={listing.id} signedIn={Boolean(mine)} here={`/listing/${listing.id}`} starter={hello} />
                 {seller.phone && (
                   <div className="pair">
-                    <a className="button button-quiet" href={whatsappUrl(seller.phone, hello)} target="_blank" rel="noreferrer">WhatsApp</a>
+                    <a className="button button-whatsapp" href={whatsappUrl(seller.phone, hello)} target="_blank" rel="noreferrer">WhatsApp</a>
                     <a className="button button-quiet" href={`tel:${seller.phone}`}>Call</a>
                   </div>
                 )}
@@ -106,6 +132,8 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
           </div>
         )}
       </aside>
+    </div>
+    {others.length > 0 && <section className="section"><h2>More like this</h2><ListingGrid items={others} /></section>}
     </div>
   );
 }

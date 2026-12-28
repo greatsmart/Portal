@@ -3,10 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { deleteRequest, setRequestStatus } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
-import { ListingGrid, PersonName } from '@/components/posts';
+import { Comments } from '@/components/comments';
+import { Icon } from '@/components/icons';
+import { Avatar, PersonName } from '@/components/person';
+import { PostActions, RequestBoard } from '@/components/post-card';
+import { ListingGrid } from '@/components/posts';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, naira, timeAgo } from '@/lib/catalog';
-import { findListings, getRequest, isTeam } from '@/lib/data';
+import { CATEGORIES, count, timeAgo } from '@/lib/catalog';
+import { findListings, getComments, getPost, getRequest, isTeam } from '@/lib/data';
 import { myId } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: PageProps<'/requests/[id]'>): Promise<Metadata> {
@@ -17,8 +21,9 @@ export async function generateMetadata({ params }: PageProps<'/requests/[id]'>):
 export default async function RequestPage({ params }: PageProps<'/requests/[id]'>) {
   const request = await getRequest((await params).id);
   if (!request) notFound();
-  const [mine, team, matches] = await Promise.all([
-    myId(), isTeam(), findListings({ category: request.category, max: request.budget ?? undefined }, 3),
+  const postId = request.post?.id ?? '';
+  const [mine, team, matches, post, comments] = await Promise.all([
+    myId(), isTeam(), findListings({ categories: [request.category], max: request.budget ?? undefined }, 4), getPost(postId), getComments(postId),
   ]);
   const own = mine === request.buyer_id;
   return (
@@ -26,15 +31,26 @@ export default async function RequestPage({ params }: PageProps<'/requests/[id]'
       <div className="two">
         <article>
           <p className="quiet"><Link href={`/requests?category=${request.category}`}>{CATEGORIES[request.category].name}</Link> in {request.area}, posted {timeAgo(request.created_at)}</p>
-          <h1>{request.title}</h1>
-          <p className="price price-large">{request.budget === null ? 'Budget open' : `Up to ${naira(request.budget)}`}</p>
+          <h1 className="sr">Looking for: {request.title}</h1>
+          <RequestBoard request={request} />
+          {post && (
+            <PostActions post={post} title={request.title}>
+              <a className="act" href="#comments"><Icon name="comment" />{post.comments > 0 ? count(post.comments) : 'Comment'}</a>
+            </PostActions>
+          )}
           {request.status !== 'open' && (
             <p className="notice notice-bad">{request.status === 'closed' ? 'This request is closed.' : 'Portal has hidden this request while we look into a report.'}</p>
           )}
           <div className="prose">{request.details.split(/\n{2,}/).map((part, i) => <p key={i}>{part}</p>)}</div>
+          {post && (
+            <section className="talk" id="comments">
+              <h2>Comments</h2>
+              <Comments postId={post.id} owner={request.buyer_id} initial={comments} />
+            </section>
+          )}
         </article>
         <aside className="panel">
-          <h2><Link href={`/u/${request.buyer.handle}`}><PersonName person={request.buyer} /></Link></h2>
+          <div className="seller"><Avatar person={request.buyer} size="l" /><h2><Link href={`/u/${request.buyer.handle}`}><PersonName person={request.buyer} /></Link></h2></div>
           {own ? (
             <div className="stack">
               {request.status !== 'hidden' && (
