@@ -23,8 +23,8 @@ const [homes, cars, cooling, build, motors, ada, boma, femi] = [
     'Plumbing, roofing, tiling and painting. Small jobs welcome.'),
   person(5, 'chidi-autos', 'Chidi Autos', 'Diobu', ['car_repair'], false, 328,
     'Toyota, Honda and Lexus. Diagnosis first, then we agree the price.'),
-  person(6, 'ada-n', 'Ada N.', 'Woji', [], false, 34, 'Mum of one, looking for our next flat. I share what I learn on the way.'),
-  person(7, 'boma-w', 'Boma W.', 'Eliozu', [], false, 58, ''),
+  person(6, 'ada-n', 'Ada N.', 'Woji', [], false, 34, '300 level at UNIPORT, hunting for a place that has light and quiet. I share what I learn on the way.'),
+  person(7, 'boma-w', 'Boma W.', 'Choba', ['roommates'], false, 58, 'Final year, engineering. Early sleeper, good cook.'),
   person(8, 'femi-o', 'Femi O.', 'Old GRA', [], false, 41, ''),
 ];
 export const samplePeople = [homes, cars, cooling, build, motors, ada, boma, femi];
@@ -62,6 +62,12 @@ export const sampleListings: Listing[] = [
     'Used for eight months, cleaned and tested. You can come and see it running before you buy.\n\nInstallation is extra. Three-month guarantee on the compressor.'),
   listing(9, cars, 'car_hire', 'Toyota Corolla, self-drive', 40_000, 'day', 'Trans-Amadi', 98, pic('corolla'),
     'For drivers with a valid licence and one guarantor. A refundable deposit applies.\n\nThe weekly price is lower, so ask us.', { seats: 5 }),
+  listing(10, boma, 'roommates', 'Room to share near UNIPORT', 220_000, 'year', 'Choba', 5, pic('flat-bedroom', 'bathroom'),
+    'One bed is free in a two-bedroom flat, ten minutes’ walk from the school gate.\n\nYou get your own room and bathroom. We share the kitchen, water and light bills. I am looking for someone calm who washes their plates.', { beds: 1, baths: 1 }),
+  listing(11, homes, 'homes_rent', 'Self-contained room in a fenced lodge', 450_000, 'year', 'Alakahia', 29, pic('flat-kitchen'),
+    'A room with its own kitchen and bathroom, on the first floor of a gated student lodge.\n\nBorehole water, security at night and a prepaid meter for each room. Agency and agreement fees are separate.', { beds: 1, baths: 1 }),
+  listing(12, homes, 'homes_rent', 'Two-bedroom flat for friends, near RSU', 700_000, 'year', 'Diobu', 55, pic('flat-living'),
+    'Two big rooms, so two or three friends can share it.\n\nClose to the main road and a short bus ride from the school gate.', { beds: 2, baths: 1 }),
 ];
 
 const request = (
@@ -72,13 +78,15 @@ const request = (
 });
 export const sampleRequests: BuyerRequest[] = [
   request(1, ada, 'homes_rent', 'Two-bedroom flat near Woji or Elelenwo', 1_500_000, 'Woji', 4.5,
-    'For a family of three, moving in February. Water and a prepaid meter matter most.'),
+    'For me and my sister, moving in February. Water and a prepaid meter matter most.'),
   request(2, boma, 'home_repair', 'Plumber for a bathroom leak', 40_000, 'Eliozu', 8,
     'Water is coming through the ceiling below. I am home after 4pm and all day on Saturday.'),
   request(3, femi, 'car_hire', 'Bus for a wedding, 14 seats', 120_000, 'Old GRA', 20,
     'One day, with a driver. Three trips between the church and the hall.'),
   request(4, ada, 'ac_equipment', 'Two AC units installed', null, 'Woji', 60,
     'I already have the units. I need brackets, piping and wiring.'),
+  request(5, ada, 'roommates', 'Calm flatmate for next session', 250_000, 'Choba', 10,
+    'I read at night with earphones, I cook on Sundays, and I am never late with light money. Anyone near UNIPORT?'),
 ];
 
 const comment = (n: number, author: Profile, hours: number, body: string): Comment => ({ id: id(700 + n), author, body, created_at: hoursAgo(hours) });
@@ -97,6 +105,17 @@ export const sampleComments: Record<string, Comment[]> = {
   [id(402)]: [comment(7, femi, 4, 'Used them for my sister’s wedding. The driver came early.')],
   [id(602)]: [comment(8, ada, 6, 'The corners look so neat. Do you do kitchens too?'), comment(9, build, 5.5, 'Yes, kitchens and verandas.')],
   [id(502)]: [comment(10, build, 7, 'I can pass by on Saturday morning to look at it.')],
+  [id(611)]: [
+    comment(20, femi, 0.5, 'The living room is bigger than my whole lodge 😭'),
+    comment(21, boma, 0.4, '@ada-n if we split this three ways it is not even bad'),
+    comment(22, homes, 0.3, 'Viewings are on Saturday from 10am. Come with your people.'),
+  ],
+  [id(612)]: [comment(23, ada, 2, 'Too late. We tried to start it.'), comment(24, motors, 1.8, 'It is well. Bring it, let us look at it first.')],
+  [id(613)]: [comment(25, ada, 4.8, 'I am interested! Is there water?'), comment(26, boma, 4.6, 'Borehole, every day. Come and see it.')],
+  [id(614)]: [comment(27, femi, 8, 'Take it. Immediately.'), comment(28, ada, 7.5, 'Run. That money can buy a small street.')],
+  [id(615)]: [comment(29, boma, 12, 'The first one. We are not children.')],
+  [id(616)]: [comment(30, homes, 20, 'We need you on two of our flats. Check your messages.')],
+  [id(617)]: [comment(31, femi, 30, 'This is my hostel in July.')],
   [id(603)]: [comment(11, femi, 13, 'That wall is a masterpiece.')],
 };
 
@@ -106,11 +125,22 @@ const wanted = ({ id: key, category, title, details, budget, area }: BuyerReques
 
 const post = (key: string, author: Profile, likes: number, created_at: string, rest: Partial<Post>): Post => ({
   id: key, kind: 'update', body: '', photos: [], status: 'live', likes, comments: sampleComments[key]?.length ?? 0, created_at, author,
-  listing: null, request: null, liked: key === id(603), saved: key === id(402), ...rest,
+  listing: null, request: null, liked: key === id(603), saved: key === id(402),
+  video: null, poster: null, tagged: null, takes: 0, runs: 0, vote: null, ...rest,
 });
-const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30];
-const requestLikes = [7, 3, 11, 2];
+const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30, 47, 71, 35];
+const requestLikes = [7, 3, 11, 2, 18];
+const reel = (name: string, body: string, tagged?: number, takes = 0, runs = 0): Partial<Post> => ({
+  video: `/reels/${name}.mp4`, poster: `/reels/${name}.webp`, body, takes, runs, tagged: tagged === undefined ? null : brief(sampleListings.find((l) => l.id === id(100 + tagged))!),
+});
 export const samplePosts: Post[] = [
+  post(id(611), homes, 2140, hoursAgo(0.6), reel('flat-tour', 'No filter, no wide-angle tricks. Three bedrooms in New GRA and the light has been steady all week. #housetour #portharcourt', 1, 1312, 204)),
+  post(id(612), motors, 5870, hoursAgo(2.6), reel('flood', 'Send this to that friend who drives through anything 😭 @femi-o #carcare', 6)),
+  post(id(613), boma, 934, hoursAgo(5.2), reel('room-share', 'My flatmate is graduating so there is a bed free. @ada-n you said you were looking? #uniport #roommates', 10, 486, 61)),
+  post(id(614), homes, 3305, hoursAgo(9), reel('duplex', 'Be honest. ₦145m, gated estate, four bedrooms. #takeitorrun', 7, 1650, 1398)),
+  post(id(615), cars, 1721, hoursAgo(15), reel('beach-cars', 'Bonny road trip, seven of you, one driver. Which one? #weekend', 2)),
+  post(id(616), build, 1188, hoursAgo(22), reel('tiles', 'The corners took longer than the floor. Worth it. #satisfying #tiling')),
+  post(id(617), cooling, 2466, hoursAgo(33), reel('cold-wall', 'NEPA bill, please look away 🥶 #ac', 3)),
   post(id(601), motors, 118, hoursAgo(1.9), {
     photos: pic('flood'),
     body: 'If your car has been sitting in flood water, don’t start it. Water inside the engine bends the rods in seconds, and that is a new engine. Tow it in and let us drain it first.',
@@ -146,8 +176,9 @@ const aboutPost = (key: string): Alert['post'] => {
   return { id: p.id, kind: p.kind, body: p.body, listing: p.listing, request: p.request };
 };
 export const sampleAlerts: Alert[] = [
-  { id: 5, kind: 'comment', seen: false, created_at: hoursAgo(3.8), actor: homes, post: aboutPost(id(501)), comment: { body: sampleComments[id(501)][0].body } },
-  { id: 4, kind: 'like', seen: false, created_at: hoursAgo(4.2), actor: boma, post: aboutPost(id(501)), comment: null },
+  { id: 6, kind: 'mention', seen: false, created_at: hoursAgo(0.4), actor: boma, post: aboutPost(id(611)), comment: { body: sampleComments[id(611)][1].body } },
+  { id: 5, kind: 'comment', seen: true, created_at: hoursAgo(3.8), actor: homes, post: aboutPost(id(501)), comment: { body: sampleComments[id(501)][0].body } },
+  { id: 4, kind: 'like', seen: true, created_at: hoursAgo(4.2), actor: boma, post: aboutPost(id(501)), comment: null },
   { id: 3, kind: 'follow', seen: true, created_at: hoursAgo(28), actor: cooling, post: null, comment: null },
   { id: 2, kind: 'like', seen: true, created_at: hoursAgo(40), actor: femi, post: aboutPost(id(605)), comment: null },
 ];

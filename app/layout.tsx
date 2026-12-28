@@ -12,7 +12,7 @@ import './globals.css';
 const body = DM_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-body', display: 'swap' });
 const display = Syne({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap' });
 
-const description = 'See what people in Port Harcourt are renting, selling and fixing today. Follow sellers, ask questions and post what you need.';
+const description = 'Swipe through homes, rooms, cars and good work in Port Harcourt. Watch reels, find a flatmate and message the owner directly.';
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : 'http://localhost:3000');
 export const metadata: Metadata = {
@@ -46,11 +46,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </Link>
               <nav className="top-links" aria-label="Main">
                 <NavLink href="/">Home</NavLink>
+                <NavLink href="/reels">Reels</NavLink>
+                <NavLink href="/live">Live</NavLink>
+                <NavLink href="/campus">Campus</NavLink>
                 <NavLink href="/browse" also={['/listing']}>Explore</NavLink>
                 <NavLink href="/requests">Requests</NavLink>
-                {person && <NavLink href="/saved">Saved</NavLink>}
               </nav>
               <div className="top-tools">
+                <NavLink className="tool tool-phone" href="/browse"><Icon name="search" /><span className="sr">Explore</span></NavLink>
                 {person ? (
                   <>
                     <NavLink className="tool tool-wide" href="/activity"><Icon name="bell" /><span className="sr">Activity</span><Badge n={alerts} /></NavLink>
@@ -77,7 +80,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           </footer>
           <nav className="tabbar" aria-label="Quick links">
             <NavLink href="/"><Icon name="home" /><span>Home</span></NavLink>
-            <NavLink href="/browse" also={['/listing']}><Icon name="search" /><span>Explore</span></NavLink>
+            <NavLink href="/reels"><Icon name="reels" /><span>Reels</span></NavLink>
             <Link className="tabbar-post" href="/post"><span><Icon name="plus" size={26} /></span><span className="sr">Post</span></Link>
             {person ? (
               <>

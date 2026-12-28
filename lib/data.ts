@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Category } from './catalog';
-import { isId } from './catalog';
+import { isId, pieces } from './catalog';
 import {
   sampleAlerts, sampleComments, sampleConversations, sampleFollows, sampleListings, samplePeople, samplePosts, sampleRequests, sampleReviews,
 } from './sample';
@@ -19,9 +19,9 @@ const LISTING = `${LISTING_BRIEF}, seller_id, status, created_at,
 const REQUEST_BRIEF = 'id, category, title, details, budget, area';
 const REQUEST = `${REQUEST_BRIEF}, buyer_id, status, created_at,
   buyer:profiles!requests_buyer_id_fkey(${PERSON}), post:posts!posts_request_id_fkey(id)`;
-const POST = `id, kind, body, photos, status, likes, comments, created_at,
+const POST = `id, kind, body, photos, video, poster, takes, runs, status, likes, comments, created_at,
   author:profiles!posts_author_id_fkey(${PERSON}, phone),
-  listing:listings!posts_listing_id_fkey(${LISTING_BRIEF}), request:requests!posts_request_id_fkey(${REQUEST_BRIEF})`;
+  listing:listings!posts_listing_id_fkey(${LISTING_BRIEF}), tagged:listings!posts_tagged_id_fkey(${LISTING_BRIEF}), request:requests!posts_request_id_fkey(${REQUEST_BRIEF})`;
 export const PAGE_SIZE = 18;
 
 /** Throws on a database error, so a failure shows the error page and never looks like "nothing found". */
@@ -40,10 +40,16 @@ async function marks(table: 'likes' | 'saves', postIds: string[]): Promise<Set<s
   const found = rows<{ post_id: string }[]>(await (await db()).from(table).select('post_id').in('post_id', postIds));
   return new Set(found.map((row) => row.post_id));
 }
+async function votesOn(posts: Post[]): Promise<Map<string, boolean>> {
+  const ids = posts.filter((p) => p.tagged).map((p) => p.id);
+  if (!ids.length || !(await myId())) return new Map();
+  const found = rows<{ post_id: string; take: boolean }[]>(await (await db()).from('votes').select('post_id, take').in('post_id', ids));
+  return new Map(found.map((v) => [v.post_id, v.take]));
+}
 async function withMarks(posts: Post[]): Promise<Post[]> {
   const ids = posts.map((p) => p.id);
-  const [liked, saved] = await Promise.all([marks('likes', ids), marks('saves', ids)]);
-  return posts.map((p) => ({ ...p, liked: liked.has(p.id), saved: saved.has(p.id) }));
+  const [liked, saved, votes] = await Promise.all([marks('likes', ids), marks('saves', ids), votesOn(posts)]);
+  return posts.map((p) => ({ ...p, liked: liked.has(p.id), saved: saved.has(p.id), vote: votes.get(p.id) ?? null }));
 }
 async function withSaves(listings: Listing[]): Promise<Listing[]> {
   const saved = await marks('saves', listings.flatMap((l) => l.post?.id ?? []));
@@ -59,7 +65,8 @@ async function followedIds(): Promise<string[]> {
 export async function getFeed(filter: FeedFilter = {}, before?: string, size = FEED_SIZE): Promise<FeedPage> {
   const followed = filter.following ? await followedIds() : null;
   if (!isLive) {
-    const found = samplePosts.filter((p) => (!followed || followed.includes(p.author.id)) && (!filter.saved || p.saved)
+    const found = samplePosts.filter((p) => (!followed || followed.includes(p.author.id)) && (!filter.saved || p.saved) && (!filter.reels || p.video)
+      && (!filter.topic || pieces(p.body).some((w) => w.text.toLowerCase() === `#${filter.topic}`))
       && (!filter.author || p.author.id === filter.author) && (!before || p.created_at < before));
     return { items: found.slice(0, size), more: found.length > size };
   }
@@ -72,6 +79,8 @@ export async function getFeed(filter: FeedFilter = {}, before?: string, size = F
     query = query.eq('status', 'live');
   }
   if (followed) query = query.in('author_id', followed);
+  if (filter.reels) query = query.not('video', 'is', null);
+  if (filter.topic) query = query.filter('body', 'imatch', `(^|[^[:alnum:]_@#])#${filter.topic}($|[^[:alnum:]_])`);
   if (filter.author) query = query.eq('author_id', filter.author);
   if (before) query = query.lt('created_at', before);
   const items = rows<Post[]>(await query.order('created_at', { ascending: false }).limit(size + 1));
@@ -105,10 +114,11 @@ export async function sellersToFollow(size = 4): Promise<Profile[]> {
 }
 
 export async function findPeople(q: string, size = 6): Promise<Profile[]> {
-  const words = q.replace(/[^\p{L}\p{N} ]/gu, ' ').trim();
+  const words = q.replace(/[^\p{L}\p{N} -]/gu, ' ').trim();
   if (words.length < 2) return [];
-  if (!isLive) return samplePeople.filter((p) => p.name.toLowerCase().includes(words.toLowerCase())).slice(0, size);
-  return rows(await (await db()).from('profiles').select(PROFILE).ilike('name', `%${words}%`)
+  const handle = words.toLowerCase().replaceAll(' ', '-');
+  if (!isLive) return samplePeople.filter((p) => p.name.toLowerCase().includes(words.toLowerCase()) || p.handle.includes(handle)).slice(0, size);
+  return rows(await (await db()).from('profiles').select(PROFILE).or(`name.ilike."%${words}%",handle.ilike."%${handle}%"`)
     .order('followers', { ascending: false }).limit(size));
 }
 
@@ -130,7 +140,7 @@ export async function unseenAlerts(): Promise<number> {
 // Listings, requests and people ---------------------------------------------------------
 
 export type Filters = {
-  q?: string; categories?: Category[]; area?: string; min?: number; max?: number;
+  q?: string; categories?: Category[]; area?: string; areas?: readonly string[]; min?: number; max?: number;
   sort?: 'new' | 'low' | 'high'; page?: number;
 };
 
@@ -140,7 +150,7 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
     const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
     const found = sampleListings.filter((l) => {
       const text = `${l.title} ${l.area} ${l.description}`.toLowerCase();
-      return (!f.categories || f.categories.includes(l.category)) && (!f.area || l.area === f.area)
+      return (!f.categories || f.categories.includes(l.category)) && (!f.area || l.area === f.area) && (!f.areas || f.areas.includes(l.area))
         && (f.min === undefined || (l.price ?? -1) >= f.min) && (f.max === undefined || (l.price ?? Infinity) <= f.max)
         && words.every((w) => text.includes(w));
     });
@@ -152,6 +162,7 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
   if (f.q) query = query.textSearch('search', f.q, { type: 'websearch', config: 'english' });
   if (f.categories) query = query.in('category', f.categories);
   if (f.area) query = query.eq('area', f.area);
+  if (f.areas) query = query.in('area', [...f.areas]);
   if (f.min !== undefined) query = query.gte('price', f.min);
   if (f.max !== undefined) query = query.lte('price', f.max);
   if (f.sort === 'low' || f.sort === 'high') query = query.order('price', { ascending: f.sort === 'low', nullsFirst: false });
@@ -173,16 +184,17 @@ export async function listingsBy(sellerId: string, own = false): Promise<Listing
 }
 
 export async function findRequests(
-  f: { category?: Category; categories?: Category[]; page?: number } = {}, size = PAGE_SIZE,
+  f: { category?: Category; categories?: Category[]; areas?: readonly string[]; page?: number } = {}, size = PAGE_SIZE,
 ): Promise<{ items: BuyerRequest[]; more: boolean }> {
   const from = ((f.page ?? 1) - 1) * size;
   const wanted = f.category ? [f.category] : f.categories;
   if (!isLive) {
-    const found = sampleRequests.filter((r) => !wanted || wanted.includes(r.category));
+    const found = sampleRequests.filter((r) => (!wanted || wanted.includes(r.category)) && (!f.areas || f.areas.includes(r.area)));
     return { items: found.slice(from, from + size), more: found.length > from + size };
   }
   let query = (await db()).from('requests').select(REQUEST).eq('status', 'open');
   if (wanted) query = query.in('category', wanted);
+  if (f.areas) query = query.in('area', [...f.areas]);
   const items = rows<BuyerRequest[]>(await query.order('created_at', { ascending: false }).order('id').range(from, from + size));
   return { items: items.slice(0, size), more: items.length > size };
 }
@@ -230,6 +242,12 @@ export async function getRating(sellerId: string): Promise<Rating | null> {
     return all.length ? { average: all.reduce((sum, r) => sum + r.rating, 0) / all.length, total: all.length } : null;
   }
   return rows(await (await db()).from('seller_ratings').select('average, total').eq('seller_id', sellerId).maybeSingle());
+}
+
+/** Which of these people the signed-in person follows. */
+export async function relationsTo(people: string[]): Promise<string[]> {
+  const followed = await followedIds();
+  return [...new Set(people)].filter((id) => followed.includes(id));
 }
 
 export async function relationTo(sellerId: string) {

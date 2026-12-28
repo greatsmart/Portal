@@ -5,5 +5,7 @@ export const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? 
 export const isLive = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 /** Sample photos start with a slash and are files of this site. Members' photos never do. */
-export const photoUrl = (path: string) =>
-  path.startsWith('/') ? path : `${SUPABASE_URL}/storage/v1/object/public/photos/${path.split('/').map(encodeURIComponent).join('/')}`;
+const fileUrl = (bucket: string, path: string) =>
+  path.startsWith('/') ? path : `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`;
+export const photoUrl = (path: string) => fileUrl('photos', path);
+export const videoUrl = (path: string) => fileUrl('videos', path);

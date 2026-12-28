@@ -9,9 +9,10 @@ import { Icon } from '@/components/icons';
 import { Avatar, PersonName } from '@/components/person';
 import { PostActions } from '@/components/post-card';
 import { Art, ListingGrid } from '@/components/posts';
+import { SplitRent } from '@/components/split';
 import { FollowButton } from '@/components/reactions';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, count, factsText, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
+import { CATEGORIES, canSplit, count, factsText, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
 import { findListings, getComments, getListing, getPost, getRating, isTeam, relationTo } from '@/lib/data';
 import { photoUrl } from '@/lib/supabase/config';
 import { myId } from '@/lib/supabase/server';
@@ -59,6 +60,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         {facts.length > 0 && (
           <ul className="facts">{facts.map((fact, i) => <li key={fact}><Icon name={listing.seats ? 'seat' : i === 0 && listing.beds ? 'bed' : 'bath'} />{fact}</li>)}</ul>
         )}
+        {canSplit(listing) && listing.status === 'active' && <SplitRent price={listing.price!} unit={listing.price_unit} />}
         {listing.status === 'taken' && <p className="notice notice-bad">This one has been taken.</p>}
         {listing.status === 'hidden' && <p className="notice notice-bad">Portal has hidden this listing while we look into a report.</p>}
         {listing.papers_checked && (

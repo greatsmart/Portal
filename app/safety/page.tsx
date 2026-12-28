@@ -13,6 +13,18 @@ export default function Safety() {
         <li>Have your own lawyer check the ownership papers and the seller’s right to sell or let.</li>
         <li>Ask for every fee in writing, including agency and agreement fees.</li>
       </ul>
+      <h2>Rooms and flatmates</h2>
+      <ul>
+        <li>Meet a possible flatmate in a public place first, in daytime, and tell a friend where you are.</li>
+        <li>See the room together, and ask the landlord or caretaker to confirm it is free.</li>
+        <li>Write down who pays what, and pay the landlord or agent directly instead of sending everything through one flatmate.</li>
+      </ul>
+      <h2>Reels and lives</h2>
+      <ul>
+        <li>A nice video is not a viewing. See the place, car or work in person before you pay.</li>
+        <li>Never pay during a live, even if someone says others are about to take it.</li>
+        <li>Don’t put your phone number, address or account number in the chat.</li>
+      </ul>
       <h2>Cars</h2>
       <ul>
         <li>Check the car, its papers and the driver’s licence before you pay a deposit.</li>

@@ -3,11 +3,11 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { REPORT_REASONS, isCategory, isId, isUnit, safePath, toAmount, toCount, toPhone } from '@/lib/catalog';
+import { REPORT_REASONS, isCategory, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
 import { isLive } from '@/lib/supabase/config';
 import { db, myId } from '@/lib/supabase/server';
-import { getComments, getFeed } from '@/lib/data';
-import type { Comment, FeedFilter, FeedPage, FormState } from '@/lib/types';
+import { findPeople, getComments, getFeed } from '@/lib/data';
+import type { Comment, FeedFilter, FeedPage, FormState, Person } from '@/lib/types';
 
 const PREVIEW: FormState = { error: 'This is a preview, so nothing is saved yet. Sign-up and posting open when Portal launches.' };
 const SIGN_IN: FormState = { error: 'Your session has ended. Sign in again, then retry.' };
@@ -137,13 +137,15 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   if (!id) return SIGN_IN;
   if (text(form, 'confirm').toLowerCase() !== 'delete') return fail('Type the word delete to confirm.');
   const client = await db();
-  const photos = client.storage.from('photos');
-  for (;;) {
-    const { data, error } = await photos.list(id, { limit: 100 });
-    if (error) return fail('We couldn’t remove your photos, so nothing else was deleted. Try again.');
-    if (!data.length) break;
-    const removed = await photos.remove(data.map((file) => `${id}/${file.name}`));
-    if (removed.error || !removed.data.length) return fail('We couldn’t remove your photos. Your account is still open. Try again.');
+  for (const bucket of ['photos', 'videos']) {
+    const files = client.storage.from(bucket);
+    for (;;) {
+      const { data, error } = await files.list(id, { limit: 100 });
+      if (error) return fail(`We couldn’t remove your ${bucket}. Your account is still open. Try again.`);
+      if (!data.length) break;
+      const removed = await files.remove(data.map((file) => `${id}/${file.name}`));
+      if (removed.error || !removed.data.length) return fail(`We couldn’t remove your ${bucket}. Your account is still open. Try again.`);
+    }
   }
   const { error } = await client.rpc('delete_my_account');
   if (error) return explain(error);
@@ -308,6 +310,22 @@ async function mark(table: 'likes' | 'saves', post_id: string, on: boolean): Pro
 export const setLike = async (post: string, on: boolean) => mark('likes', post, on);
 export const setSave = async (post: string, on: boolean) => mark('saves', post, on);
 
+export async function setVote(post_id: string, take: boolean): Promise<FormState> {
+  if (!isLive) return {};
+  if (!(await myId())) return SIGN_IN;
+  if (!isId(post_id)) return fail('That post is no longer here.');
+  const votes = (await db()).from('votes');
+  const added = await votes.insert({ post_id, take });
+  if (!added.error) return {};
+  if (added.error.code !== '23505') return explain(added.error);
+  const { error } = await votes.update({ take }).eq('post_id', post_id);
+  return error ? explain(error) : {};
+}
+
+/** People whose name or address starts to match, for tagging. */
+export const searchPeople = async (q: string): Promise<Person[]> =>
+  (await findPeople(q.slice(0, 40), 5)).map(({ id, handle, name, is_checked, avatar }) => ({ id, handle, name, is_checked, avatar }));
+
 export async function setFollow(seller_id: string, on: boolean): Promise<FormState> {
   if (!isLive) return {};
   if (!(await myId())) return SIGN_IN;
@@ -318,7 +336,7 @@ export async function setFollow(seller_id: string, on: boolean): Promise<FormSta
 }
 
 export const moreFeed = async (filter: FeedFilter, before: string): Promise<FeedPage> =>
-  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), author: filter.author }, before);
+  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), reels: Boolean(filter.reels), topic: toTopic(filter.topic), author: filter.author }, before);
 export const loadComments = async (post: string): Promise<Comment[]> => getComments(post);
 
 export async function addComment(post_id: string, input: string): Promise<{ error?: string; id?: string }> {
@@ -347,20 +365,28 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
   const me = await myId();
   if (!me) return SIGN_IN;
   const photos = form.getAll('photos').map(String).filter((p) => p.startsWith(`${me}/`)).slice(0, 8);
-  if (!body && !photos.length) return fail('Write something or add a photo first.');
-  const { error } = await (await db()).from('posts').insert({ body, photos });
+  const mineOnly = (name: string) => { const path = text(form, name); return path.startsWith(`${me}/`) ? path : null; };
+  const video = mineOnly('video');
+  const poster = mineOnly('poster');
+  if (video && !poster) return fail('We couldn’t read that video. Remove it and add it again.');
+  if (!body && !photos.length && !video) return fail('Write something, or add a photo or a video first.');
+  const tagged = text(form, 'tagged');
+  const { error } = await (await db()).from('posts')
+    .insert({ body, photos: video ? [] : photos, video, poster, tagged_id: isId(tagged) ? tagged : null });
   if (error) return explain(error);
   revalidatePath('/', 'layout');
-  redirect('/');
+  redirect(video ? '/reels' : '/');
 }
 
 export async function deletePost(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
   const client = await db();
-  const { data, error } = await client.from('posts').delete().eq('id', text(form, 'id')).eq('kind', 'update').select('photos').maybeSingle();
+  const { data, error } = await client.from('posts').delete().eq('id', text(form, 'id')).eq('kind', 'update').select('photos, video, poster').maybeSingle();
   if (error) return explain(error);
   if (!data) return fail('You can’t delete this post.');
-  if (data.photos.length) await client.storage.from('photos').remove(data.photos);
+  const pictures = data.poster ? [...data.photos, data.poster] : data.photos;
+  if (pictures.length) await client.storage.from('photos').remove(pictures);
+  if (data.video) await client.storage.from('videos').remove([data.video]);
   revalidatePath('/', 'layout');
   redirect('/account');
 }

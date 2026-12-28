@@ -1,5 +1,5 @@
 export type Category =
-  | 'homes_rent' | 'homes_sale' | 'land' | 'car_hire' | 'home_repair' | 'ac_equipment' | 'car_repair';
+  | 'homes_rent' | 'roommates' | 'homes_sale' | 'land' | 'car_hire' | 'home_repair' | 'ac_equipment' | 'car_repair';
 export type PriceUnit = 'total' | 'year' | 'month' | 'day' | 'job';
 
 type CategoryInfo = { name: string; tag: string; unit: PriceUnit; property: boolean; advice: string };
@@ -11,6 +11,10 @@ const REPAIR_ADVICE = 'Agree the price and the work in writing first, and pay th
 /** `tag` is the short label on a listing's picture. */
 export const CATEGORIES: Record<Category, CategoryInfo> = {
   homes_rent: { name: 'Homes to rent', tag: 'For rent', unit: 'year', property: true, advice: PROPERTY_ADVICE },
+  roommates: {
+    name: 'Roommates', tag: 'Room to share', unit: 'year', property: true,
+    advice: 'Meet in a public place first, see the room together, and get the landlord’s agreement in writing before you pay.',
+  },
   homes_sale: { name: 'Homes for sale', tag: 'For sale', unit: 'total', property: true, advice: PROPERTY_ADVICE },
   land: { name: 'Land', tag: 'Land for sale', unit: 'total', property: true, advice: PROPERTY_ADVICE },
   car_hire: {
@@ -30,7 +34,7 @@ export const isCategory = (value: unknown): value is Category =>
 
 /** The three tabs of the home page search. */
 export const GROUPS = {
-  homes: { name: 'Homes and land', any: 'Any kind', categories: ['homes_rent', 'homes_sale', 'land'] },
+  homes: { name: 'Homes and land', any: 'Any kind', categories: ['homes_rent', 'roommates', 'homes_sale', 'land'] },
   cars: { name: 'Cars', any: 'Any car', categories: ['car_hire'] },
   services: { name: 'Services', any: 'Any service', categories: ['home_repair', 'ac_equipment', 'car_repair'] },
 } satisfies Record<string, { name: string; any: string; categories: Category[] }>;
@@ -48,10 +52,19 @@ export const isUnit = (value: unknown): value is PriceUnit =>
   typeof value === 'string' && Object.hasOwn(UNITS, value);
 
 export const AREAS = [
-  'Ada George', 'Borokiri', 'Choba', 'D-Line', 'Diobu', 'Elelenwo', 'Eliozu', 'Mgbuoba', 'New GRA', 'Old GRA',
+  'Ada George', 'Alakahia', 'Aluu', 'Borokiri', 'Choba', 'D-Line', 'Diobu', 'Elelenwo', 'Eliozu', 'Mgbuoba', 'New GRA', 'Nkpolu', 'Old GRA',
   'Oyigbo', 'Peter Odili Road', 'Port Harcourt Town', 'Rukpokwu', 'Rumuodara', 'Rumuokoro', 'Rumuokwuta',
-  'Rumuola', 'Rumuomasi', 'Stadium Road', 'Trans-Amadi', 'Woji',
+  'Rumuola', 'Rumuolumeni', 'Rumuomasi', 'Stadium Road', 'Trans-Amadi', 'Woji',
 ];
+
+/** Universities, with the areas where their students usually live. */
+export const CAMPUSES = {
+  uniport: { name: 'UNIPORT', full: 'University of Port Harcourt', areas: ['Choba', 'Alakahia', 'Aluu'] },
+  rsu: { name: 'RSU', full: 'Rivers State University', areas: ['Nkpolu', 'Diobu', 'Ada George'] },
+  iaue: { name: 'IAUE', full: 'Ignatius Ajuru University of Education', areas: ['Rumuolumeni', 'Ada George'] },
+} as const;
+export type Campus = keyof typeof CAMPUSES;
+export const isCampus = (value: unknown): value is Campus => typeof value === 'string' && Object.hasOwn(CAMPUSES, value);
 
 export const REPORT_REASONS = {
   scam: 'It looks like a scam',
@@ -71,6 +84,10 @@ export function priceText(price: number | null, unit: PriceUnit) {
   return `${unit === 'job' ? 'From ' : ''}${naira(price)}${UNITS[unit].after}`;
 }
 
+/** Homes that friends can share, so the rent can be split. */
+export const canSplit = (l: { category: Category; price: number | null }) =>
+  l.price !== null && (l.category === 'homes_rent' || l.category === 'roommates');
+
 export function factsText(f: { beds: number | null; baths: number | null; seats: number | null }): string[] {
   return [
     f.beds && plural(f.beds, 'bedroom'), f.baths && plural(f.baths, 'bathroom'), f.seats && plural(f.seats, 'seat'),
@@ -84,6 +101,24 @@ export function postPath(post: Linked): string {
   if (post.request) return `/requests/${post.request.id}`;
   return `/p/${post.id}`;
 }
+
+
+export type Piece = { text: string; kind: 'text' | 'person' | 'topic' };
+/** Finds @people and #topics in what somebody wrote. */
+export function pieces(text: string): Piece[] {
+  const found: Piece[] = [];
+  let from = 0;
+  for (const match of text.matchAll(/(?<![\p{L}\p{N}@#])(?:@[a-z0-9][a-z0-9-]{1,28}[a-z0-9]|#[\p{L}\p{N}_]{2,40})/giu)) {
+    if (match.index > from) found.push({ text: text.slice(from, match.index), kind: 'text' });
+    found.push({ text: match[0], kind: match[0][0] === '@' ? 'person' : 'topic' });
+    from = match.index + match[0].length;
+  }
+  if (from < text.length) found.push({ text: text.slice(from), kind: 'text' });
+  return found;
+}
+
+/** The topic in a web address, or undefined when it isn't one. Letters, numbers and _ only, so it is safe inside a search pattern. */
+export const toTopic = (raw: unknown) => (typeof raw === 'string' && /^[\p{L}\p{N}_]{2,40}$/u.test(raw) ? raw.toLowerCase() : undefined);
 
 /** Turns "0803 123 4567" into "+2348031234567". Returns null when it can't be a phone number. */
 export function toPhone(input: string): string | null {

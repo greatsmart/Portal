@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: PageProps<'/p/[id]'>): Promis
   if (!post) return {};
   const title = `${post.author.name} on Portal`;
   const description = post.body.slice(0, 180) || undefined;
-  return { title, description, openGraph: { title, description, images: post.photos[0] ? [photoUrl(post.photos[0])] : undefined } };
+  return { title, description, openGraph: { title, description, images: post.poster ?? post.photos[0] ? [photoUrl(post.poster ?? post.photos[0])] : undefined } };
 }
 
 export default async function PostPage({ params }: PageProps<'/p/[id]'>) {

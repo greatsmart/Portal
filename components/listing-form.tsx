@@ -10,7 +10,7 @@ import { PhotoPicker } from './photo-picker';
 
 export function ListingForm({ userId, listing }: { userId: string | null; listing?: Listing }) {
   const [category, setCategory] = useState(listing?.category ?? '');
-  const home = category === 'homes_rent' || category === 'homes_sale';
+  const home = category === 'homes_rent' || category === 'homes_sale' || category === 'roommates';
   return (
     <ActionForm action={saveListing} className="stack">
       {listing && <input type="hidden" name="id" value={listing.id} />}

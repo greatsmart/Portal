@@ -56,3 +56,23 @@ export function useMark(key: string, server: boolean, save: (on: boolean) => Pro
   }
   return { on, set, shift: Number(on) - Number(server) };
 }
+
+/** A choice between two sides. Null until the person has picked one. */
+export function useVote(id: string, server: boolean | null, save: (take: boolean) => Promise<FormState>) {
+  const key = `vote:${id}`;
+  const tapped = useSyncExternalStore(subscribe, () => taps.get(key), () => undefined);
+  const needsAccount = useNeedsAccount();
+  const vote = tapped ?? server;
+  async function set(take: boolean) {
+    if (take === vote || needsAccount()) return;
+    const before = taps.get(key);
+    taps.set(key, take);
+    changed();
+    const result = await save(take).catch((): FormState => ({ error: 'Your vote didn’t save. Check your connection and try again.' }));
+    if (result.error) {
+      if (before === undefined) taps.delete(key); else taps.set(key, before);
+      say(result.error);
+    }
+  }
+  return { vote, set };
+}

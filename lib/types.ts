@@ -27,14 +27,19 @@ export type Post = {
   status: 'live' | 'done' | 'hidden'; likes: number; comments: number; created_at: string;
   author: Person & { phone: string | null }; listing: ListingBrief | null; request: RequestBrief | null;
   liked: boolean; saved: boolean;
+  /** A post with a video is a reel. Its `tagged` listing is what the video shows. */
+  video: string | null; poster: string | null; tagged: ListingBrief | null;
+  /** "Take it or run" votes, and which way this person voted. */
+  takes: number; runs: number; vote: boolean | null;
 };
+export type Reel = Post & { video: string; poster: string };
 export type Comment = { id: string; body: string; created_at: string; author: Person };
 export type Alert = {
-  id: number; kind: 'like' | 'comment' | 'follow'; seen: boolean; created_at: string; actor: Person;
+  id: number; kind: 'like' | 'comment' | 'follow' | 'mention'; seen: boolean; created_at: string; actor: Person;
   post: Pick<Post, 'id' | 'kind' | 'body'> & { listing: { id: string; title: string } | null; request: { id: string; title: string } | null } | null;
   comment: { body: string } | null;
 };
-export type FeedFilter = { following?: boolean; saved?: boolean; author?: string };
+export type FeedFilter = { following?: boolean; saved?: boolean; author?: string; reels?: boolean; topic?: string };
 export type FeedPage = { items: Post[]; more: boolean };
 export type Review = { id: string; rating: number; body: string; created_at: string; author: Person };
 export type Rating = { average: number; total: number };

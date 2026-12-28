@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: 'Activity' };
 function what({ kind, post, comment }: Alert) {
   if (kind === 'follow' || !post) return 'followed you';
   const about = post.listing ? `“${post.listing.title}”` : post.request ? `“${post.request.title}”` : 'your post';
+  if (kind === 'mention') return comment ? `tagged you in a comment: ${comment.body}` : `tagged you in a post: ${post.body}`;
   return kind === 'like' ? `liked ${about}` : `commented on ${about}: ${comment?.body ?? ''}`;
 }
 
@@ -31,7 +32,7 @@ export default async function Activity() {
             </li>
           ))}
         </ul>
-      ) : <p className="empty">Nothing yet. Likes, comments and new followers show up here.</p>}
+      ) : <p className="empty">Nothing yet. Likes, comments, tags and new followers show up here.</p>}
       {alerts.some((a) => !a.seen) && <MarkSeen />}
     </div>
   );

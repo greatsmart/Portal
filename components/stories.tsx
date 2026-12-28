@@ -4,15 +4,16 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { CATEGORIES, postPath, priceText, timeAgo } from '@/lib/catalog';
 import { photoUrl } from '@/lib/supabase/config';
-import type { Post } from '@/lib/types';
+import type { Person, Post } from '@/lib/types';
 import { Icon, KindIcon } from './icons';
 import { Avatar } from './person';
 
+export type LiveNow = { id: string; host: Person };
 export type Story = { author: Post['author']; posts: Post[] };
 const seen = new Set<string>();
 
 /** The latest from each seller, one tap at a time. */
-export function Stories({ stories }: { stories: Story[] }) {
+export function Stories({ stories, live }: { stories: Story[]; live: LiveNow[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [at, setAt] = useState<[number, number] | null>(null);
   const story = at && stories[at[0]];
@@ -30,12 +31,15 @@ export function Stories({ stories }: { stories: Story[] }) {
     if (!stories[s + by]) { if (by === 1) dialog.current?.close(); return; }
     show(s + by, by === 1 ? 0 : stories[s + by].posts.length - 1);
   }
-  const photo = post && (post.listing?.photos ?? post.photos)[0];
+  const photo = post && (post.listing?.photos ?? (post.poster ? [post.poster] : post.photos))[0];
 
   return (
     <section className="stories" aria-label="Latest from sellers">
       <ul>
         <li><Link className="story story-add" href="/post"><span className="story-ring"><span className="story-plus"><Icon name="plus" size={28} /></span></span><span>Your post</span></Link></li>
+        {live.map((room) => (
+          <li key={room.id}><Link className="story story-live" href={`/live/${room.id}`}><span className="story-ring"><Avatar person={room.host} size="l" /><b>Live</b></span><span>{room.host.name}</span></Link></li>
+        ))}
         {stories.map((one, i) => (
           <li key={one.author.id}>
             <button type="button" className="story" data-seen={seen.has(one.author.id) || undefined} onClick={() => show(i, 0)}>
@@ -72,7 +76,7 @@ export function Stories({ stories }: { stories: Story[] }) {
               {post.listing ? (
                 <><p className="price">{priceText(post.listing.price, post.listing.price_unit)}</p><p>{post.listing.title}, {post.listing.area}</p></>
               ) : photo && <p>{post.body}</p>}
-              <Link className="button" href={postPath(post)}>{post.listing ? `See this ${CATEGORIES[post.listing.category].property ? 'property' : 'offer'}` : 'See the post'}</Link>
+              <Link className="button" href={post.video ? `/reels?v=${post.id}` : postPath(post)}>{post.listing ? `See this ${CATEGORIES[post.listing.category].property ? 'property' : 'offer'}` : post.video ? 'Watch the reel' : 'See the post'}</Link>
             </footer>
           </div>
         )}

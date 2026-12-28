@@ -7,6 +7,8 @@ import { timeAgo } from '@/lib/catalog';
 import { isLive } from '@/lib/supabase/config';
 import type { Comment } from '@/lib/types';
 import { Avatar, PersonName } from './person';
+import { Rich } from './rich';
+import { TagPeople } from './tag-people';
 import { ReportBox } from './tools';
 import { say, useNeedsAccount, useViewer } from './viewer';
 
@@ -64,7 +66,7 @@ export function Comments({ postId, owner, initial }: { postId: string; owner: st
               <div>
                 <div className="bubble">
                   <Link href={`/u/${c.author.handle}`}><PersonName person={c.author} /></Link>
-                  <p>{c.body}</p>
+                  <p><Rich>{c.body}</Rich></p>
                 </div>
                 <div className="comment-foot">
                   <time dateTime={c.created_at} suppressHydrationWarning>{timeAgo(c.created_at)}</time>
@@ -76,9 +78,10 @@ export function Comments({ postId, owner, initial }: { postId: string; owner: st
           ))}
         </ul>
       )}
+      <TagPeople text={text} onPick={setText} />
       <form className="comment-form" onSubmit={(event) => void send(event)}>
         {viewer && <Avatar person={viewer} size="s" />}
-        <input value={text} onChange={(event) => setText(event.target.value)} maxLength={500} placeholder="Add a comment" aria-label="Your comment" />
+        <input value={text} onChange={(event) => setText(event.target.value)} maxLength={500} placeholder="Add a comment, tag with @" aria-label="Your comment" />
         <button className="button button-small" disabled={busy || !text.trim()}>Send</button>
       </form>
       {!isLive && <p className="hint">In this preview, only you can see your comments.</p>}

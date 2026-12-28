@@ -238,3 +238,55 @@ test('a profile photo must come from your own folder', async () => {
   assert.ifError((await seller.db.from('profiles').update({ avatar: `${seller.id}/me.webp` }).eq('id', seller.id)).error);
   refused(await seller.db.from('profiles').update({ avatar: `${buyer.id}/me.webp` }).eq('id', seller.id).select('id'));
 });
+
+test('reels use your own files, and tag only your own listing', async () => {
+  const mine = { video: `${seller.id}/a.mp4`, poster: `${seller.id}/a.webp`, body: 'A tour' };
+  const id = await post();
+  assert.ifError((await seller.db.from('posts').insert({ ...mine, tagged_id: id })).error);
+  refused(await buyer.db.from('posts').insert(mine));
+  refused(await buyer.db.from('posts').insert({ video: `${buyer.id}/a.mp4`, poster: `${buyer.id}/a.webp`, tagged_id: id }));
+  refused(await seller.db.from('posts').insert({ video: mine.video }));
+  refused(await seller.db.from('posts').insert({ ...mine, takes: 50 }));
+  const file = new Blob(['x'], { type: 'video/mp4' });
+  assert.ifError((await seller.db.storage.from('videos').upload(`${seller.id}/${crypto.randomUUID()}.mp4`, file)).error);
+  refused(await seller.db.storage.from('videos').upload(`${buyer.id}/${crypto.randomUUID()}.mp4`, file));
+  refused(await seller.db.storage.from('videos').upload(`${seller.id}/a.html`, new Blob(['x'], { type: 'text/html' })));
+  assert.ok(await post(seller, { category: 'roommates' }));
+});
+
+test('votes are private, count once and can change', async () => {
+  const voter = await join('Voter');
+  const { data } = await seller.db.from('posts').insert({ video: `${seller.id}/b.mp4`, poster: `${seller.id}/b.webp` }).select('id').single();
+  const id = data!.id as string;
+  const counts = () => sql(`select takes || ' ' || runs from posts where id='${id}'`);
+  assert.ifError((await voter.db.from('votes').insert({ post_id: id, take: true })).error);
+  refused(await voter.db.from('votes').insert({ post_id: id, take: true }));
+  assert.equal(counts(), '1 0');
+  assert.ifError((await voter.db.from('votes').update({ take: false }).eq('post_id', id)).error);
+  assert.equal(counts(), '0 1');
+  refused(await voter.db.from('votes').insert({ post_id: id, take: true, user_id: stranger.id }));
+  refused(await guest.from('votes').insert({ post_id: id, take: true }));
+  assert.equal((await seller.db.from('votes').select('*').eq('post_id', id)).data?.length, 0);
+  const [author, leaver] = await Promise.all(['Author', 'Leaver'].map(join));
+  const own = await author.db.from('posts').insert({ video: `${author.id}/c.mp4`, poster: `${author.id}/c.webp` }).select('id').single();
+  await author.db.from('blocks').insert({ blocked_id: leaver.id });
+  refused(await leaver.db.from('votes').insert({ post_id: own.data!.id, take: true }));
+  assert.ifError((await leaver.db.from('votes').insert({ post_id: id, take: true })).error);
+  assert.equal(counts(), '1 1');
+  assert.ifError((await leaver.db.rpc('delete_my_account')).error);
+  assert.equal(counts(), '0 1');
+});
+
+test('tagging tells the person once, unless one has blocked the other', async () => {
+  const [writer, friend, wary] = await Promise.all(['Writer', 'Friend', 'Wary'].map(join));
+  const handle = (who: Someone) => sql(`select handle from profiles where id='${who.id}'`);
+  await wary.db.from('blocks').insert({ blocked_id: writer.id });
+  const body = `Hi @${handle(friend)} and @${handle(friend).toUpperCase()}, also @${handle(wary)} and @${handle(writer)}`;
+  const { data, error } = await writer.db.from('posts').insert({ body }).select('id').single();
+  assert.ifError(error);
+  const told = () => sql(`select count(*) from alerts where kind='mention' and actor_id='${writer.id}'`);
+  assert.equal(told(), '1');
+  assert.equal((await friend.db.from('alerts').select('kind').eq('post_id', data!.id)).data?.[0]?.kind, 'mention');
+  assert.ifError((await writer.db.from('comments').insert({ post_id: data!.id, body: `Come and see @${handle(friend)}` })).error);
+  assert.equal(told(), '2');
+});

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Clip } from '@/components/clip';
 import { Feed } from '@/components/feed';
 import { HeroSearch } from '@/components/hero-search';
 import { Icon, KindIcon } from '@/components/icons';
@@ -6,8 +7,9 @@ import { Avatar, PersonName } from '@/components/person';
 import { RequestList } from '@/components/posts';
 import { FollowButton } from '@/components/reactions';
 import { Stories, type Story } from '@/components/stories';
-import { CATEGORIES, CATEGORY_KEYS, plural, priceText } from '@/lib/catalog';
+import { CAMPUSES, CATEGORIES, CATEGORY_KEYS, count, plural, type Campus } from '@/lib/catalog';
 import { findRequests, getFeed, me, sellersToFollow } from '@/lib/data';
+import { liveRooms } from '@/lib/live';
 import { isLive, photoUrl } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
@@ -15,8 +17,8 @@ export const dynamic = 'force-dynamic';
 export default async function Home({ searchParams }: PageProps<'/'>) {
   const { left, feed } = await searchParams;
   const following = feed === 'following';
-  const [person, start, latest, requests, sellers] = await Promise.all([
-    me(), getFeed({ following }), getFeed({}, undefined, 30), findRequests({}, 3), sellersToFollow(),
+  const [person, start, latest, reels, requests, sellers] = await Promise.all([
+    me(), getFeed({ following }), getFeed({}, undefined, 30), getFeed({ reels: true }, undefined, 5), findRequests({}, 3), sellersToFollow(),
   ]);
   const stories: Story[] = [];
   for (const post of latest.items) {
@@ -25,7 +27,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
     if (!story) stories.push({ author: post.author, posts: [post] });
     else if (story.posts.length < 5) story.posts.push(post);
   }
-  const showcase = latest.items.flatMap((p) => (p.listing?.photos.length ? [p.listing] : [])).slice(0, 3);
+  const live = isLive ? [] : liveRooms;
   const welcome = !person || !isLive;
 
   return (
@@ -34,35 +36,40 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
       {welcome && (
         <section className="hero">
           <div className="wrap hero-in">
-            <div>
-              <h1>Homes, cars and good hands in <em>Port Harcourt</em></h1>
-              <p>Follow the people who rent, sell and fix. Ask them anything, or post what you need and let them come to you.</p>
-              <HeroSearch />
+            <div className="hero-words">
+              <h1>Your next place is <em>one swipe</em> away</h1>
+              <p>Watch reels of homes, rooms, cars and good work around Port Harcourt. Tag your people, vote, and message the owner directly.</p>
+              <p className="hero-do">
+                <Link className="button button-lime" href="/reels"><Icon name="play" fill size={20} />Watch reels</Link>
+                <Link className="button button-ghost" href="/campus">Find a flatmate</Link>
+              </p>
             </div>
-            <ul className="hero-cards">
-              {showcase.map((l) => (
-                <li key={l.id}>
-                  <img src={photoUrl(l.photos[0])} alt="" />
-                  <span className="tag">{CATEGORIES[l.category].tag}</span>
-                  <p className="price">{priceText(l.price, l.price_unit)}</p>
-                  <Link href={`/listing/${l.id}`}>{l.title}</Link>
-                </li>
-              ))}
-            </ul>
+            {reels.items.length > 0 && (
+              <ul className="hero-reels">
+                {reels.items.slice(0, 5).map((p, i) => (
+                  <li key={p.id}>
+                    {i === 0 ? <Clip id={p.id} video={p.video!} poster={p.poster!} name={p.author.name} /> : <Link className="clip" href={`/reels?v=${p.id}`}><img src={photoUrl(p.poster!)} alt={`Reel by ${p.author.name}`} /></Link>}
+                    <p><Icon name="heart" fill size={15} />{count(p.likes)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <HeroSearch />
           </div>
         </section>
       )}
 
       <div className="wrap home">
         <div className="home-main">
-          <Stories stories={stories.slice(0, 15)} />
+          <Stories stories={stories.slice(0, 15)} live={live.map(({ id, host }) => ({ id, host }))} />
           <div className="compose">
             {person ? <Avatar person={person} /> : <span className="avatar avatar-m avatar-empty"><Icon name="user" /></span>}
             <Link className="compose-box" href="/post">What’s new{person ? `, ${person.name.split(' ')[0]}` : ''}?</Link>
             <div className="compose-kinds">
-              <Link href="/post"><Icon name="photo" />Photo</Link>
-              <Link href="/sell"><Icon name="tag" />Sell or rent out</Link>
-              <Link href="/requests/new"><Icon name="ask" />Ask for something</Link>
+              <Link href="/post"><Icon name="reels" />Reel</Link>
+              <Link href="/live/new"><Icon name="live" />Go live</Link>
+              <Link href="/sell"><Icon name="tag" />Sell</Link>
+              <Link href="/requests/new"><Icon name="ask" />Ask</Link>
             </div>
           </div>
           <nav className="tabs" aria-label="Feed">
@@ -79,9 +86,9 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
 
         <aside className="rail" aria-label="More on Portal">
           <section className="earn">
-            <h2>Earn from what you own or do</h2>
-            <p>List a flat, a car or your skill for free. Buyers write to you directly, and your page is easy to share.</p>
-            <Link className="button" href="/sell">Start listing</Link>
+            <h2>In school? Start here</h2>
+            <p>Rooms, lodges and flatmates near your campus.</p>
+            <nav className="schools" aria-label="Schools">{(Object.keys(CAMPUSES) as Campus[]).map((key) => <Link key={key} href={`/campus?school=${key}`}>{CAMPUSES[key].name}</Link>)}</nav>
           </section>
           {sellers.length > 0 && (
             <section className="box">

@@ -5,13 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CATEGORIES, count, factsText, naira, postPath, priceText, timeAgo, whatsappUrl } from '@/lib/catalog';
 import type { ListingBrief, Post, RequestBrief } from '@/lib/types';
+import { Clip } from './clip';
 import { Comments } from './comments';
 import { Gallery } from './gallery';
 import { Icon, KindIcon } from './icons';
 import { Avatar, PersonName } from './person';
 import { LikeButton, SaveButton, ShareButton, useLike } from './reactions';
+import { Rich } from './rich';
 import { Sheet } from './sheet';
 import { DeletePost, MessageBox, ReportBox } from './tools';
+import { TakeOrRun } from './vote';
 import { useViewer } from './viewer';
 
 export const askAbout = (listing: { title: string }) => `Hello, I saw “${listing.title}” on Portal. Is it still available?`;
@@ -56,7 +59,7 @@ const Words = ({ children }: { children: string }) => {
   const long = children.length > 220;
   return (
     <p className="post-text">
-      {long && !all ? `${children.slice(0, 190).trimEnd()}… ` : children}
+      {long && !all ? <Rich>{`${children.slice(0, 190).trimEnd()}… `}</Rich> : <Rich>{children}</Rich>}
       {long && !all && <button type="button" onClick={() => setAll(true)}>Read more</button>}
     </p>
   );
@@ -90,9 +93,9 @@ export function PostCard({ post, first = false, open = false }: { post: Post; fi
         </Sheet>
       </header>
 
-      {!listing && post.body && (open ? <p className={`post-text${photos.length ? '' : ' post-text-big'}`}>{post.body}</p> : <div className={photos.length ? undefined : 'post-text-big'}><Words>{post.body}</Words></div>)}
+      {!listing && post.body && (open ? <p className={`post-text${photos.length || post.video ? '' : ' post-text-big'}`}><Rich>{post.body}</Rich></p> : <div className={photos.length || post.video ? undefined : 'post-text-big'}><Words>{post.body}</Words></div>)}
 
-      {photos.length > 0 ? (
+      {post.video && post.poster ? <Clip id={post.id} video={post.video} poster={post.poster} name={author.name} /> : photos.length > 0 ? (
         <div className="post-photos">
           <Gallery photos={photos} alt={listing?.title ?? `Photo from ${author.name}`} first={first}
             onOpen={() => { if (!open) router.push(path); }}
@@ -102,6 +105,7 @@ export function PostCard({ post, first = false, open = false }: { post: Post; fi
       ) : listing ? <Link href={path} tabIndex={-1} aria-hidden="true" className={`art art-${listing.category}`}><KindIcon category={listing.category} size={120} /></Link> : null}
 
       {listing && <ListingFacts listing={listing} />}
+      {post.tagged && <><ListingFacts listing={post.tagged} /><TakeOrRun post={post} /></>}
       {request && <><RequestBoard request={request} link />{request.details && <Words>{request.details}</Words>}</>}
 
       {!own && (listing || request) && post.status === 'live' && (

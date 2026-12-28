@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { priceText, safePath, timeAgo, toAmount, toPhone, whatsappUrl } from '../lib/catalog.ts';
+import { canSplit, pieces, priceText, safePath, timeAgo, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
+import { clearDetails } from '../lib/video.ts';
 
 test('phone numbers become international', () => {
   assert.equal(toPhone('0803 123 4567'), '+2348031234567');
@@ -28,4 +29,39 @@ test('times are in plain words', () => {
   assert.equal(timeAgo('2026-12-28T11:59:40Z', now), 'just now');
   assert.equal(timeAgo('2026-12-28T11:00:00Z', now), '1 hour ago');
   assert.equal(timeAgo('2026-12-20T12:00:00Z', now), '8 days ago');
+});
+test('tags are found, and email addresses are left alone', () => {
+  const tags = (text: string) => pieces(text).filter((p) => p.kind !== 'text').map((p) => p.text);
+  assert.deepEqual(tags('Hi @ada-n, see #housetour!'), ['@ada-n', '#housetour']);
+  assert.deepEqual(tags('mail me@example.com or @@ada'), []);
+  assert.equal(pieces('Hi @ada-n, see #housetour!').map((p) => p.text).join(''), 'Hi @ada-n, see #housetour!');
+});
+test('a topic from a web address is plain words only', () => {
+  assert.equal(toTopic('HouseTour'), 'housetour');
+  for (const bad of ['a', 'a|b', '.*', 'x)(', undefined, ['ab']]) assert.equal(toTopic(bad), undefined);
+});
+test('only rent with a price can be split', () => {
+  assert.ok(canSplit({ category: 'homes_rent', price: 900_000 }));
+  assert.ok(!canSplit({ category: 'homes_sale', price: 900_000 }));
+  assert.ok(!canSplit({ category: 'roommates', price: null }));
+});
+test('video details are blanked without moving anything else', () => {
+  const box = (name: string, ...inside: Uint8Array[]) => {
+    const body = Buffer.concat(inside);
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length + 8);
+    head.write(name, 4, 'latin1');
+    return Buffer.concat([head, body]);
+  };
+  const place = Buffer.from('+04.8156+007.0498/');
+  const film = box('mdat', Buffer.from('udta stays in the film'));
+  const file = new Uint8Array(Buffer.concat([
+    box('ftyp', Buffer.from('isom')), box('moov', box('mvhd', Buffer.alloc(12)), box('trak', box('udta', place)), box('udta', box('\xa9xyz', place))), film,
+  ]));
+  const size = file.length;
+  assert.equal(clearDetails(file), true);
+  assert.equal(file.length, size);
+  assert.ok(!Buffer.from(file).includes(place));
+  assert.ok(Buffer.from(file).subarray(-film.length).equals(film));
+  assert.equal(clearDetails(new Uint8Array(Buffer.from('this is not a video file'))), false);
 });

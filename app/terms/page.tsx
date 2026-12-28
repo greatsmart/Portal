@@ -13,6 +13,8 @@ export default function Terms() {
       <ul>
         <li>Only post what you have the right to sell, rent or do.</li>
         <li>Use true details, your own photos and the real price, including any extra fees.</li>
+        <li>Only film your own work and places you may show. Ask before you film people, and keep house numbers and plates out of the video.</li>
+        <li>Use music you have the right to use.</li>
         <li>Mark a listing as taken once it has gone.</li>
       </ul>
       <h2>Everyone</h2>
@@ -21,8 +23,14 @@ export default function Terms() {
         <li>No fake reviews, and no payment for reviews, likes or followers.</li>
         <li>One account for each person or business.</li>
       </ul>
+      <h2>Live and gifts</h2>
+      <ul>
+        <li>You must be 18 or older to go live or send gifts.</li>
+        <li>Gifts are free points. They can’t be bought, sold or turned into money.</li>
+        <li>Never ask for a deposit or any other payment during a live.</li>
+      </ul>
       <h2>When rules are broken</h2>
-      <p>We can hide posts, delete comments, remove a badge or close an account. We may share information with the police when the law requires it.</p>
+      <p>We can hide posts and videos, delete comments, remove a badge or close an account. We may share information with the police when the law requires it.</p>
     </div>
   );
 }

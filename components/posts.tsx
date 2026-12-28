@@ -58,9 +58,10 @@ export function RequestList({ items }: { items: BuyerRequest[] }) {
   );
 }
 
-export function PostTabs({ now }: { now: 'post' | 'sell' | 'request' }) {
+export function PostTabs({ now }: { now: 'post' | 'live' | 'sell' | 'request' }) {
   const tabs = [
-    ['post', '/post', 'photo', 'Share an update'], ['sell', '/sell', 'tag', 'Offer something'], ['request', '/requests/new', 'ask', 'Ask for something'],
+    ['post', '/post', 'reels', 'Reel or post'], ['live', '/live/new', 'live', 'Go live'],
+    ['sell', '/sell', 'tag', 'Offer something'], ['request', '/requests/new', 'ask', 'Ask for something'],
   ] as const;
   return (
     <nav className="tabs tabs-wide" aria-label="What are you posting?">

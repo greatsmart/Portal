@@ -7,6 +7,9 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 ## What it does
 
 - **A feed** of updates, listings and requests, with likes, comments, saves, sharing, following and activity alerts.
+- **Reels** at `/reels`: upright videos of up to 90 seconds with sound, a tagged listing, and “Take it or run” votes. A data saver waits for a tap before it loads a video.
+- **Tagging:** `@name` links to a person and tells them, `#topic` opens the reels that use it.
+- **Campus** at `/campus`: rooms, flatmates and requests near UNIPORT, RSU and IAUE. Rent listings can show the price split between people.
 - **Listings** with photos, prices, areas, search and filters. A listing without a photo shows a coloured picture for its kind.
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.
@@ -16,6 +19,10 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 ## Preview and live
 
 Without a database the site runs as a **preview**: sample people and posts from `lib/sample.ts`. Visitors look around as a made-up member, and likes, saves and comments stay in their own browser until they leave. Nothing can be posted. Setting the two Supabase variables in `.env.example` makes it live.
+
+### Live rooms are a demo
+
+`/live` shows made-up rooms from `lib/live.ts`, in the preview only. “Go live” opens the camera for practice and sends nothing. Real broadcasts need a streaming service and a server route that lets people into a room. Gifts are free daily points, kept in the browser. Paid gifts would need a licensed payment partner.
 
 ### Going live
 
@@ -44,4 +51,4 @@ You need Node.js 22 and pnpm. The live version also needs Docker for a local dat
 
 Access rules live in the database, in `supabase/migrations/`. Add a new migration for every change, and a test for every new rule.
 
-The sample photos in `public/sample/` are free to use with credit. `/photo-credits` names the photographers, so keep that page for as long as the photos are there.
+The sample photos in `public/sample/` are free to use with credit. The videos in `public/reels/` are made from them. `/photo-credits` names the photographers, so keep that page for as long as the photos are there.

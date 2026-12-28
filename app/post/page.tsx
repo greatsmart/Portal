@@ -1,24 +1,20 @@
 import type { Metadata } from 'next';
-import { savePost } from '@/app/actions';
-import { ActionForm, Submit } from '@/components/form';
-import { PhotoPicker } from '@/components/photo-picker';
+import { PostForm } from '@/components/post-form';
 import { PostTabs } from '@/components/posts';
+import { listingsBy } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
 
-export const metadata: Metadata = { title: 'Share an update' };
+export const metadata: Metadata = { title: 'Post a reel or an update' };
 
 export default async function NewPost() {
   const person = await requireMe('/post');
+  const listings = await listingsBy(person.id);
   return (
     <div className="narrow page">
       <PostTabs now="post" />
-      <h1>Share an update</h1>
-      <p className="lead">Show finished work, a new arrival, or a tip people can use. Everyone sees it in the feed.</p>
-      <ActionForm action={savePost} className="stack">
-        <label className="field"><span className="label">What’s new?</span><textarea name="body" rows={5} maxLength={1000} /></label>
-        <PhotoPicker userId={person.id} hint="Up to 8. We remove the location stored inside each photo." />
-        <Submit>Share post</Submit>
-      </ActionForm>
+      <h1>Post a reel or an update</h1>
+      <p className="lead">Show the place, the car, the job you just finished, or a tip people can use.</p>
+      <PostForm userId={person.id} listings={listings.map(({ id, title }) => ({ id, title }))} />
     </div>
   );
 }

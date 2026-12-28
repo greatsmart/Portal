@@ -24,6 +24,15 @@ const SHAPES = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
   phone: <path d="M5 3.500h4l1.500 5-2.300 1.700a12 12 0 0 0 5.600 5.600l1.700-2.300 5 1.500v4c0 1-.8 1.500-1.500 1.500C10.500 20.500 3.500 13.500 3.500 5c0-.7.500-1.500 1.500-1.500z" />,
+  reels: <><rect x="4" y="3" width="16" height="18" rx="4" /><path d="m10 8.500 5.500 3.500L10 15.500z" /></>,
+  live: <><circle cx="12" cy="12" r="2.500" /><path d="M7.500 16.500a6.400 6.400 0 0 1 0-9M16.500 7.500a6.400 6.400 0 0 1 0 9M4.700 19.300a10.300 10.300 0 0 1 0-14.600M19.300 4.700a10.300 10.300 0 0 1 0 14.600" /></>,
+  gift: <><path d="M3.500 8.500h17v4h-17zM5 12.500h14V21H5zM12 8.500V21" /><path d="M12 8.500S10.500 3 7.800 3.500 8 8.500 12 8.500zM12 8.500s1.500-5.500 4.200-5-.2 5-4.200 5z" /></>,
+  sound: <><path d="M4 9.500v5h4l5 4v-13l-5 4z" /><path d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" /></>,
+  mute: <><path d="M4 9.500v5h4l5 4v-13l-5 4z" /><path d="m17 9.500 5 5M22 9.500l-5 5" /></>,
+  play: <path d="M7 4.500v15l12.500-7.500z" />,
+  up: <path d="m5 15 7-7 7 7" />,
+  down: <path d="m5 9 7 7 7-7" />,
+  flip: <><path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 12a8 8 0 0 1-14 5.300L4 15" /><path d="M20 4v5h-5M4 20v-5h5" /></>,
 } as const;
 export type IconName = keyof typeof SHAPES;
 
@@ -34,6 +43,7 @@ export const Icon = ({ name, size = 22, fill = false }: { name: IconName; size?:
 
 const KINDS: Record<Category, React.ReactNode> = {
   homes_rent: <><path d="M6 30 32 9l26 21" /><path d="M13 27v26h38V27" /><path d="M27 53V38h10v15" /></>,
+  roommates: <><circle cx="22" cy="20" r="9" /><circle cx="45" cy="24" r="7" /><path d="M5 54a17 17 0 0 1 34 0M43 39a14 14 0 0 1 16 15" /></>,
   homes_sale: <><path d="M4 26 32 8l28 18" /><path d="M10 24v29h44V24" /><path d="M10 38h44M28 53V42h8v11M18 31h6M40 31h6" /></>,
   land: <><path d="M6 48 20 18h24l14 30z" /><path d="M32 18v30M13 33h38" /></>,
   car_hire: <><path d="M5 42V32l8-3 7-12h22l9 12 8 3v10z" /><circle cx="18" cy="43" r="6" /><circle cx="46" cy="43" r="6" /><path d="M31 17v12M15 29h35" /></>,
