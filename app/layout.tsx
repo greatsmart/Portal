@@ -9,8 +9,10 @@ const body = Atkinson_Hyperlegible_Next({ subsets: ['latin', 'latin-ext'], varia
 const painted = Bowlby_One({ weight: '400', subsets: ['latin'], variable: '--font-sign', display: 'swap' });
 
 const description = 'Homes, land, cars and the people who fix them, all in Port Harcourt. Search, post what you need, or put up your own listing.';
+const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const site = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : 'http://localhost:3000');
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(site),
   title: { default: 'Portal: homes, cars and repairs in Port Harcourt', template: '%s | Portal' },
   description,
   openGraph: { siteName: 'Portal', type: 'website', locale: 'en_NG', description },
