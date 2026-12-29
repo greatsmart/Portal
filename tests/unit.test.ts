@@ -5,6 +5,7 @@ import { canSplit, pieces, priceText, safePath, timeAgo, toAmount, toPhone, toTo
 import { clearDetails } from '../lib/video.ts';
 import { passwordProblem } from '../lib/password.ts';
 import { readSearch, readTurns, searchPath, searchText } from '../lib/navon-prompt.ts';
+import { simpleAnswer } from '../lib/navon-simple.ts';
 import { forgetPerson, saveExchange } from '../lib/navon-training.ts';
 import { riskIn } from '../lib/risk.ts';
 
@@ -123,4 +124,29 @@ test('chats leave the site only when saving is on, without the account id', asyn
   assert.deepEqual(sent.map((s) => s.url), ['https://store.example/navon/training', 'https://store.example/navon/training/forget']);
   assert.ok(!sent.some((s) => s.body.includes('member-1')));
   assert.equal(JSON.parse(sent[0].body).person, JSON.parse(sent[1].body).person);
+});
+
+test('Navon still searches without AI', () => {
+  const ask = (...said: string[]) => {
+    const found = simpleAnswer(said.map((text) => ({ who: 'you', text }))).search;
+    return found && searchText(found);
+  };
+  const cases: [string, string | null][] = [
+    ['A two-bedroom flat in Woji under 1.5 million', 'Homes to rent · 2+ bedrooms · Woji · up to ₦1,500,000'],
+    ['A room near UNIPORT', 'Homes to rent or Roommates · Choba, Alakahia, Aluu'],
+    ['Somebody to repair my phone screen', 'Gadget repairs'],
+    ['used laptop under 400k', 'Gadgets and electronics · “laptop” · up to ₦400,000'],
+    ['43 inch TV', 'Gadgets and electronics · “tv”'],
+    ['I need a plumber in trans amadi', 'Home repairs · Trans-Amadi'],
+    ['car with driver between 50k and 100k', 'Car hire · from ₦50,000 · up to ₦100,000'],
+    ['my AC is not cooling', 'AC and equipment'],
+    ['mechanic at Diobu', 'Car repairs · Diobu'],
+    ['I want to buy a duplex', 'Homes for sale · “duplex”'],
+    ['land above ₦20,000,000', 'Land · from ₦20,000,000'],
+    ['roommate close to RSU', 'Roommates · Nkpolu, Diobu, Ada George'],
+    ['hello', null], ['how do I sell my phone', null], ['the seller says I should pay now', null],
+  ];
+  for (const [said, expected] of cases) assert.equal(ask(said), expected, said);
+  assert.equal(ask('a flat in Woji under 2m', 'make it under 900k'), 'Homes to rent · Woji · up to ₦900,000');
+  assert.equal(ask('a flat in Woji under 2m', 'a laptop'), 'Gadgets and electronics · “laptop”');
 });

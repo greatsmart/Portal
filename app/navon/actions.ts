@@ -3,7 +3,7 @@
 import { after } from 'next/server';
 import { CATEGORIES, factsText, priceText, type Category } from '@/lib/catalog';
 import { findListings } from '@/lib/data';
-import { askModel, navonOn, takeQuestion } from '@/lib/navon';
+import { answer, navonOn, takeQuestion } from '@/lib/navon';
 import { readTurns, searchPath, searchText } from '@/lib/navon-prompt';
 import { saveExchange } from '@/lib/navon-training';
 import { photoUrl } from '@/lib/supabase/config';
@@ -27,8 +27,8 @@ export async function askNavon(raw: unknown, keep: boolean): Promise<Said> {
   const allowed = await takeQuestion();
   if (allowed !== 'ok') return { error: PROBLEMS[allowed] };
   try {
-    const { text, search, model } = await askModel(turns);
-    if (keep === true) after(() => saveExchange(me, turns.at(-1)!.text, text, model));
+    const { text, search, model } = await answer(turns);
+    if (keep === true && model) after(() => saveExchange(me, turns.at(-1)!.text, text, model));
     if (!search) return { text };
     let shown = search;
     let result = await findListings(shown, 4);

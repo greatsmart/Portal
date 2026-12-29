@@ -99,13 +99,13 @@ export function readSearch(raw: unknown): Search | null {
 /** Says in words what was searched, so a wrong guess is easy to spot. */
 export function searchText(s: Search): string {
   return [
-    s.categories ? CATEGORIES[s.categories[0]].name : 'Everything', s.q && `“${s.q}”`, s.beds && `${s.beds}+ bedrooms`,
+    s.categories?.map((c) => CATEGORIES[c].name).join(' or ') ?? 'Everything', s.q && `“${s.q}”`, s.beds && `${s.beds}+ bedrooms`,
     s.area ?? s.areas?.join(', '), s.min && `from ${naira(s.min)}`, s.max && `up to ${naira(s.max)}`,
   ].filter(Boolean).join(' · ');
 }
 /** The same search on the Explore page, or undefined when that page has no filter for part of it. */
 export function searchPath(s: Search): string | undefined {
-  if (s.areas || s.beds) return undefined;
+  if (s.areas || s.beds || (s.categories && s.categories.length > 1)) return undefined;
   const params = Object.entries({ q: s.q, category: s.categories?.[0], area: s.area, min: s.min, max: s.max, sort: s.sort === 'new' ? undefined : s.sort });
   return `/browse?${new URLSearchParams(params.flatMap(([key, value]) => (value === undefined ? [] : [[key, String(value)]])))}`;
 }

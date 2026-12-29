@@ -10,7 +10,7 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Reels** at `/reels`: upright videos of up to 90 seconds with sound, a tagged listing, and “Take it or run” votes. A data saver waits for a tap before it loads a video.
 - **Tagging:** `@name` links to a person and tells them, `#topic` opens the reels that use it.
 - **Campus** at `/campus`: rooms, flatmates and requests near UNIPORT, RSU and IAUE. Rent listings can show the price split between people.
-- **Navon** at `/navon`: an AI search helper. It turns “a two-bedroom in Woji under 1.5 million” into a search and shows the matching listings. It never reads what sellers write, so a listing can't steer it. It stays hidden until `ANTHROPIC_API_KEY` is set.
+- **Navon** at `/navon`: an AI search helper. It turns “a two-bedroom in Woji under 1.5 million” into a search and shows the matching listings. It never reads what sellers write, so a listing can't steer it. It stays hidden until `ANTHROPIC_API_KEY` is set. When the AI can't answer, for example without credit, it matches plain words to the filters instead (`lib/navon-simple.ts`), and tries the AI again after five minutes.
 - **Listings** with photos, prices, areas, search and filters. A listing without a photo shows a coloured picture for its kind.
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.

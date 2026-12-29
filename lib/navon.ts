@@ -2,6 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { ANSWER, RULES, readSearch, type Search, type Turn } from './navon-prompt';
+import { simpleAnswer } from './navon-simple';
 import { isLive } from './supabase/config';
 import { db } from './supabase/server';
 
@@ -24,9 +25,26 @@ export async function takeQuestion(): Promise<'ok' | 'mine' | 'site' | 'failed'>
 }
 
 let client: Anthropic | undefined;
+let restUntil = 0;
+
+export type Reply = { text: string; search: Search | null; model: string | null };
+
+/** Asks the AI, and matches plain words instead when the AI can't answer. `model` is null for a plain match. */
+export async function answer(turns: Turn[]): Promise<Reply> {
+  if (Date.now() < restUntil) return { ...simpleAnswer(turns), model: null };
+  try {
+    return await askModel(turns);
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    console.error('Navon', (error as Error).name, status ?? '', (error as Error).message.slice(0, 160));
+    // No credit, a bad key or a limit won't fix itself in a second, so don't make the next people wait for it.
+    if (status && status >= 400 && status < 500) restUntil = Date.now() + 5 * 60_000;
+    return { ...simpleAnswer(turns), model: null };
+  }
+}
 
 /** The model never sees a listing, so what a seller writes can't steer it. Throws when there is no answer. */
-export async function askModel(turns: Turn[]): Promise<{ text: string; search: Search | null; model: string }> {
+async function askModel(turns: Turn[]): Promise<{ text: string; search: Search | null; model: string }> {
   client ??= new Anthropic({ maxRetries: 1, timeout: 25_000 });
   const response = await client.beta.messages.parse({
     model: process.env.AI_MODEL || 'claude-opus-5-6',
