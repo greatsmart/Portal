@@ -7,6 +7,7 @@ import { REPORT_REASONS, isCategory, isCondition, hasCondition, isId, isUnit, sa
 import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
 import { db, myAccount, myId, signInDoor } from '@/lib/supabase/server';
 import { passwordProblem } from '@/lib/password';
+import { forgetPerson } from '@/lib/navon-training';
 import { findPeople, getComments, getFeed } from '@/lib/data';
 import type { Comment, FeedFilter, FeedPage, FormState, Person } from '@/lib/types';
 
@@ -247,6 +248,7 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   }
   const { error } = await client.rpc('delete_my_account');
   if (error) return explain(error);
+  await forgetPerson(id);
   await client.auth.signOut({ scope: 'local' });
   revalidatePath('/', 'layout');
   redirect('/?left=1');

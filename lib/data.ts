@@ -140,7 +140,7 @@ export async function unseenAlerts(): Promise<number> {
 // Listings, requests and people ---------------------------------------------------------
 
 export type Filters = {
-  q?: string; categories?: Category[]; area?: string; areas?: readonly string[]; min?: number; max?: number;
+  q?: string; categories?: Category[]; area?: string; areas?: readonly string[]; min?: number; max?: number; beds?: number;
   sort?: 'new' | 'low' | 'high'; page?: number;
 };
 
@@ -152,7 +152,7 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
       const text = `${l.title} ${l.area} ${l.description}`.toLowerCase();
       return (!f.categories || f.categories.includes(l.category)) && (!f.area || l.area === f.area) && (!f.areas || f.areas.includes(l.area))
         && (f.min === undefined || (l.price ?? -1) >= f.min) && (f.max === undefined || (l.price ?? Infinity) <= f.max)
-        && words.every((w) => text.includes(w));
+        && (!f.beds || (l.beds ?? 0) >= f.beds) && words.every((w) => text.includes(w));
     });
     if (f.sort === 'low') found.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     if (f.sort === 'high') found.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
@@ -165,6 +165,7 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
   if (f.areas) query = query.in('area', [...f.areas]);
   if (f.min !== undefined) query = query.gte('price', f.min);
   if (f.max !== undefined) query = query.lte('price', f.max);
+  if (f.beds) query = query.gte('beds', f.beds);
   if (f.sort === 'low' || f.sort === 'high') query = query.order('price', { ascending: f.sort === 'low', nullsFirst: false });
   const items = rows<Listing[]>(await query.order('created_at', { ascending: false }).order('id').range(from, from + size));
   return { items: await withSaves(items.slice(0, size)), more: items.length > size };

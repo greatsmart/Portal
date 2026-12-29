@@ -6,6 +6,7 @@ import { Icon } from '@/components/icons';
 import { NavLink } from '@/components/nav';
 import { Avatar } from '@/components/person';
 import { Notices, ViewerProvider } from '@/components/viewer';
+import { navonOn } from '@/lib/navon';
 import { me, myConversations, unseenAlerts } from '@/lib/data';
 import { isLive } from '@/lib/supabase/config';
 import { myAccount } from '@/lib/supabase/server';
@@ -75,6 +76,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
               <p className="logo">Portal</p>
               <p>Made for Port Harcourt. Buyers and sellers deal with each other directly, and Portal never asks you for payment.</p>
               <nav aria-label="More">
+                {navonOn() && <Link href="/navon">Ask Navon</Link>}
                 <Link href="/safety">Stay safe</Link>
                 <Link href="/terms">Rules</Link>
                 <Link href="/privacy">Your data</Link>

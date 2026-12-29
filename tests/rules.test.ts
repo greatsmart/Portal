@@ -446,3 +446,14 @@ test('an upload ticket works once, in your own folder only', async () => {
   assert.ok((await guest.storage.from('photos').uploadToSignedUrl(mine.data!.path, mine.data!.token, file)).error);
   assert.ok((await buyer.db.storage.from('photos').createSignedUploadUrl(`${seller.id}/ticket.png`)).error);
 });
+
+test('Navon answers members only, 20 questions a day', async () => {
+  refused(await guest.rpc('ask_navon'));
+  const me = await join('Curious');
+  const answers = (await Promise.all(Array.from({ length: 22 }, () => me.db.rpc('ask_navon')))).map((r) => r.data);
+  assert.deepEqual([answers.filter((a) => a === 'ok').length, answers.filter((a) => a === 'mine').length], [20, 2]);
+  assert.equal((await buyer.db.rpc('ask_navon')).data, 'ok');
+  sql(`update private.navon_use set used = 300 where user_id = '${me.id}'`);
+  assert.equal((await buyer.db.rpc('ask_navon')).data, 'site');
+  sql('delete from private.navon_use');
+});

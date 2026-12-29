@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { navonOn } from '@/lib/navon';
+import { trainingOn } from '@/lib/navon-training';
 
 export const metadata: Metadata = { title: 'Your data' };
 
@@ -14,6 +16,13 @@ export default function Privacy() {
       <p>Messages can be read only by the two people in the conversation on the site. The people who run Portal’s database can reach stored data, and only do so to fix a fault, look into a report or follow the law.</p>
       <h2>What we don’t collect</h2>
       <p>We don’t store ID documents or payment details. Location data is removed from photos and videos before they are uploaded. When you practise going live, your camera and microphone stay on your device: nothing is recorded or sent.</p>
+      {navonOn() && <>
+        <h2 id="navon">Navon, our AI search helper</h2>
+        <p>What you write to Navon goes to Anthropic, an AI company in the United States, so that it can answer. Navon can’t see your messages, profile or phone number. We count how many questions you ask in a day.</p>
+        {trainingOn() ? (
+          <p>If you leave “Keep this chat to train Navon” on, we keep your questions and Navon’s answers for up to a year, with those of our owner’s other projects, to train and improve Navon. A code stands in for your account. We remove phone numbers, email addresses and amounts that we recognise, but other words stay as you wrote them. Turn the switch off and nothing from that point is kept. Deleting your account deletes the chats too, but a copy already used for training can’t be taken back.</p>
+        ) : <p>We don’t keep the chat.</p>}
+      </>}
       <h2>Cookies</h2>
       <p>Portal uses cookies only to keep you signed in. There are no advertising trackers.</p>
       <h2>Keeping your account safe</h2>

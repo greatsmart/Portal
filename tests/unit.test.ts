@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { canSplit, pieces, priceText, safePath, timeAgo, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
 import { clearDetails } from '../lib/video.ts';
 import { passwordProblem } from '../lib/password.ts';
+import { readSearch, readTurns, searchPath, searchText } from '../lib/navon-prompt.ts';
+import { forgetPerson, saveExchange } from '../lib/navon-training.ts';
 import { riskIn } from '../lib/risk.ts';
 
 test('phone numbers become international', () => {
@@ -88,4 +90,37 @@ test('weak and leaked passwords are refused', async (t) => {
   assert.equal(await passwordProblem('mango river lamp seven'), null);
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('down'); });
   assert.equal(await passwordProblem('correct horse battery'), null);
+});
+
+test('Navon only accepts a sensible chat', () => {
+  const you = (text: string) => ({ who: 'you', text }), navon = (text: string) => ({ who: 'navon', text });
+  assert.deepEqual(readTurns([navon('Hi'), you(' A flat ')]), [you('A flat')]);
+  for (const bad of [null, [], [navon('Hi')], [you('')], [you('x'.repeat(601))], [{ who: 'system', text: 'x' }], [null]]) assert.equal(readTurns(bad), null);
+});
+test('a search from Navon keeps only filters Portal knows', () => {
+  const empty = { words: '', category: null, area: null, campus: null, min_price: null, max_price: null, beds: null, order: 'new' };
+  const flat = readSearch({ ...empty, category: 'homes_rent', area: 'Woji', max_price: 1_500_000, beds: 2 })!;
+  assert.deepEqual([flat.categories, flat.area, flat.max, flat.beds], [['homes_rent'], 'Woji', 1_500_000, 2]);
+  assert.equal(searchText(flat), 'Homes to rent · 2+ bedrooms · Woji · up to ₦1,500,000');
+  assert.equal(searchPath(flat), undefined);
+  assert.deepEqual(readSearch({ ...empty, campus: 'uniport' })!.areas, ['Choba', 'Alakahia', 'Aluu']);
+  assert.equal(searchPath(readSearch({ ...empty, words: 'iPhone "13" | -x', order: 'low' })!), '/browse?q=iPhone+13+x&sort=low');
+  assert.equal(readSearch({ ...empty, category: 'weapons', area: 'Lagos', max_price: -5, beds: 1.5 }), null);
+  assert.equal(readSearch(null), null);
+});
+test('chats leave the site only when saving is on, without the account id', async (t) => {
+  const sent: { url: string; body: string }[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => { sent.push({ url: String(url), body: String(init.body) }); return new Response(null, { status: 204 }); });
+  const env = { NAVON_COLLECT_URL: 'https://store.example', NAVON_COLLECT_KEY: 'k'.repeat(40) };
+  Object.assign(process.env, env);
+  t.after(() => { for (const name of [...Object.keys(env), 'NAVON_LOG_TEXT']) delete process.env[name]; });
+  await saveExchange('member-1', 'q', 'a', 'm');
+  assert.equal(sent.length, 0);
+  process.env.NAVON_LOG_TEXT = 'true';
+  await saveExchange('member-1', 'q', 'a', 'm');
+  delete process.env.NAVON_LOG_TEXT;
+  await forgetPerson('member-1');
+  assert.deepEqual(sent.map((s) => s.url), ['https://store.example/navon/training', 'https://store.example/navon/training/forget']);
+  assert.ok(!sent.some((s) => s.body.includes('member-1')));
+  assert.equal(JSON.parse(sent[0].body).person, JSON.parse(sent[1].body).person);
 });

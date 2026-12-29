@@ -5,6 +5,7 @@ import { Icon, KindIcon } from '@/components/icons';
 import { Avatar, PersonName } from '@/components/person';
 import { ListingGrid, Pager } from '@/components/posts';
 import { CATEGORIES, CATEGORY_KEYS, GROUPS, isCategory, isGroup, plural, toAmount } from '@/lib/catalog';
+import { navonOn } from '@/lib/navon';
 import { findListings, findPeople, type Filters } from '@/lib/data';
 
 export const metadata: Metadata = { title: 'Explore' };
@@ -37,6 +38,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
             {category && <input type="hidden" name="category" value={category} />}
             <button className="button">Search</button>
           </form>
+          {navonOn() && <p>Not sure what to type? <Link className="on-dark" href="/navon">Ask Navon</Link></p>}
         </div>
       </section>
       <div className="wrap page">
