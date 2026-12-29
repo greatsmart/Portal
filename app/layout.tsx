@@ -3,6 +3,7 @@ import { DM_Sans, Syne } from 'next/font/google';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Icon } from '@/components/icons';
+import { Mark } from '@/components/logo';
 import { NavLink } from '@/components/nav';
 import { Avatar } from '@/components/person';
 import { Notices, ViewerProvider } from '@/components/viewer';
@@ -46,7 +47,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <header className="top">
             <div className="wrap">
               <Link className="logo" href="/">
-                <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#1a63dc" /><path d="M10 29V16a8 8 0 0 1 16 0v13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /><circle cx="18" cy="20" r="3" fill="#fff" /></svg>
+                <Mark />
                 Portal
               </Link>
               <nav className="top-links" aria-label="Main">
@@ -74,7 +75,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <main id="main">{children}</main>
           <footer className="foot">
             <div className="wrap">
-              <p className="logo">Portal</p>
+              <p className="logo"><Mark />Portal</p>
               <p>Made for Port Harcourt. Buyers and sellers deal with each other directly, and Portal never asks you for payment.</p>
               <nav aria-label="More">
                 {navonOn() && <Link href="/navon">Ask Navon</Link>}
