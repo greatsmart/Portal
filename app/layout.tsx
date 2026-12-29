@@ -59,6 +59,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </nav>
               <div className="top-tools">
                 <NavLink className="tool tool-phone" href="/browse"><Icon name="search" /><span className="sr">Explore</span></NavLink>
+                {navonOn() && <NavLink className="tool tool-navon" href="/navon"><Icon name="spark" /><span>Ask Navon</span></NavLink>}
                 {person ? (
                   <>
                     <NavLink className="tool tool-wide" href="/activity"><Icon name="bell" /><span className="sr">Activity</span><Badge n={alerts} /></NavLink>

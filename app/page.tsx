@@ -10,6 +10,7 @@ import { Stories, type Story } from '@/components/stories';
 import { CAMPUSES, CATEGORIES, CATEGORY_KEYS, count, plural, type Campus } from '@/lib/catalog';
 import { findRequests, getFeed, me, sellersToFollow } from '@/lib/data';
 import { liveRooms } from '@/lib/live';
+import { navonOn } from '@/lib/navon';
 import { isLive, photoUrl } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
@@ -72,6 +73,12 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
               <Link href="/requests/new"><Icon name="ask" />Ask</Link>
             </div>
           </div>
+          {navonOn() && (
+            <Link className="navon-card" href="/navon">
+              <Icon name="spark" size={26} />
+              <span><strong>Tell Navon what you need</strong><span>“A room near UNIPORT”, “a used laptop under 400k”. Our AI helper searches for you.</span></span>
+            </Link>
+          )}
           <nav className="tabs" aria-label="Feed">
             <Link href="/" scroll={false} aria-current={following ? undefined : 'page'}>Latest</Link>
             <Link href="/?feed=following" scroll={false} aria-current={following ? 'page' : undefined}>Following</Link>
