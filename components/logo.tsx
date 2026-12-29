@@ -1,8 +1,10 @@
-/** The Portal mark: an open door that spells P. For dark backgrounds. The same drawing is in app/icon.svg. */
-export const Mark = ({ size = 34 }: { size?: number }) => (
-  <svg viewBox="13 2 75 96" height={size} width={Math.round(size * 0.78)} aria-hidden="true">
-    <rect x="14" y="4" width="22" height="92" rx="5" fill="#fff" />
-    <path fill="#c9ff4a" d="M41 14.500 79 5.200a6 6 0 0 1 7.500 5.800v56a6 6 0 0 1-7.500 5.800L41 63.500z" />
-    <circle cx="74" cy="40" r="5" fill="#1a63dc" />
+/** Smart's logo symbol, redrawn from their picture. Takes the text colour. The same drawing is in app/icon.svg. */
+export const Mark = ({ size = 38 }: { size?: number }) => (
+  <svg viewBox="434 314 892 892" width={size} height={size} fill="currentColor" aria-hidden="true">
+    <path d="M1201 490A419 419 0 1 0 1299 760H1165" fill="none" stroke="currentColor" strokeWidth="53.500" />
+    <path d="M638 517h371v54H691v119h16.500v53H638z" />
+    <path d="M724 604h371v53H777v119h189v54H724z" />
+    <path d="M1036 916H664v-54h318V743H794v-53h242z" />
+    <path d="M1122 1002H751v-54h318V830h-17v-54h70z" />
   </svg>
 );
