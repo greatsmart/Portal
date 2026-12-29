@@ -620,7 +620,7 @@ textarea { resize: vertical; }
   .tool-navon { padding-inline: 0; justify-content: center; width: 2.6rem; }
   .tool-navon > span:not(.count) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@media (max-width: 350px) { .top-tools { gap: 0.3rem; } .top .logo { font-size: 1.2rem; } }
+@media (max-width: 350px) { .top-tools { gap: 0.3rem; } .top .logo { font-size: 1.1rem; gap: 0.4rem; } .top .logo svg { width: 32px; height: 32px; } }
 .navon-start { margin-top: 1.25rem; }
 .navon-found { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
 .chat .navon-found li { max-width: none; padding: 0; border: 0; border-radius: 0; background: none; }
@@ -772,3 +772,19 @@ textarea { resize: vertical; }
 @keyframes pop { 40% { transform: scale(1.3); } }
 @keyframes fill { from { width: 0; } to { width: 100%; } }
 @keyframes rise { from { transform: translateY(2.5rem); opacity: 0; } }
+
+/* Loading screen */
+.loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #f4f2ee; color: #161616; animation: leave 0.35s ease 3s both; }
+.loader svg { width: min(76vw, 32rem); max-height: 75vh; }
+.loader .ring, .loader .line, .loader .cut { stroke-dasharray: 1 1; }
+.loader .ring { animation: draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.loader .line { animation: draw 1.1s linear var(--d) both; }
+.loader .cut { animation: draw var(--dur) linear var(--d) both; }
+.loader .letter { animation: rise-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes leave { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .loader { animation: leave 0.01s linear 1s both !important; }
+  .loader svg * { animation: none !important; }
+}

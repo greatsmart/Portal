@@ -3,6 +3,7 @@ import { DM_Sans, Syne } from 'next/font/google';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Icon } from '@/components/icons';
+import { Loader } from '@/components/loader';
 import { Mark } from '@/components/logo';
 import { NavLink } from '@/components/nav';
 import { Avatar } from '@/components/person';
@@ -38,6 +39,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en-NG" className={`${body.variable} ${display.variable}`}>
       <body>
+        <Loader />
         <ViewerProvider person={viewer}>
           <a className="skip" href="#main">Skip to the page</a>
           {!isLive && (
