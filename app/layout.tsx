@@ -8,6 +8,7 @@ import { Mark } from '@/components/logo';
 import { NavLink } from '@/components/nav';
 import { Avatar } from '@/components/person';
 import { Notices, ViewerProvider } from '@/components/viewer';
+import { CheckIn } from '@/components/visit';
 import { navonOn } from '@/lib/navon';
 import { me, myConversations, unseenAlerts } from '@/lib/data';
 import { isLive } from '@/lib/supabase/config';
@@ -17,14 +18,14 @@ import './globals.css';
 const body = DM_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-body', display: 'swap' });
 const display = Syne({ subsets: ['latin', 'latin-ext'], variable: '--font-display', display: 'swap' });
 
-const description = 'Swipe through homes, rooms, cars, gadgets and good work in Port Harcourt. Watch reels, find a flatmate and message the owner directly.';
+const description = 'Find homes, rooms, cars, gadgets, tutors and good work in your city or online. Watch reels, compare sellers and message the owner directly.';
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : 'http://localhost:3000');
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: { default: 'Portal: homes, cars, gadgets and repairs in Port Harcourt', template: '%s | Portal' },
+  title: { default: 'Portal: homes, cars, gadgets, tutors and services near you', template: '%s | Portal' },
   description,
-  openGraph: { siteName: 'Portal', type: 'website', locale: 'en_NG', description },
+  openGraph: { siteName: 'Portal', type: 'website', description },
   robots: isLive ? undefined : { index: false },
 };
 export const viewport: Viewport = { themeColor: '#0d1b2a' };
@@ -37,7 +38,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const unread = conversations.filter((c) => c.unread).length;
   const viewer = person && { id: person.id, handle: person.handle, name: person.name, is_checked: person.is_checked, avatar: person.avatar };
   return (
-    <html lang="en-NG" className={`${body.variable} ${display.variable}`}>
+    <html lang="en" className={`${body.variable} ${display.variable}`}>
       <body>
         <Loader />
         <ViewerProvider person={viewer}>
@@ -78,9 +79,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <footer className="foot">
             <div className="wrap">
               <p className="logo"><Mark />Portal</p>
-              <p>Made for Port Harcourt. Buyers and sellers deal with each other directly, and Portal never asks you for payment.</p>
+              <p>Made in Port Harcourt, for everywhere. Buyers and sellers deal with each other directly, and Portal never asks you for payment.</p>
               <nav aria-label="More">
                 {navonOn() && <Link href="/navon">Ask Navon</Link>}
+                <Link href="/browse?category=tutors&country=any">Tutors</Link>
+                <Link href="/browse?remote=1">Online from anywhere</Link>
+                <Link href="/makers">From the makers</Link>
                 <Link href="/safety">Stay safe</Link>
                 <Link href="/terms">Rules</Link>
                 <Link href="/privacy">Your data</Link>
@@ -105,6 +109,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             )}
           </nav>
           <Notices />
+          {person && <CheckIn />}
         </ViewerProvider>
       </body>
     </html>

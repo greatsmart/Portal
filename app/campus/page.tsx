@@ -11,10 +11,10 @@ export default async function CampusPage({ searchParams }: PageProps<'/campus'>)
   const school: Campus = isCampus(raw) ? raw : 'uniport';
   const campus = CAMPUSES[school];
   const [rooms, shares, looking, gadgets] = await Promise.all([
-    findListings({ categories: ['homes_rent'], areas: campus.areas, sort: 'low' }, 12),
+    findListings({ categories: ['homes_rent'], country: 'NG', areas: campus.areas, sort: 'low' }, 12),
     findListings({ categories: ['roommates'], areas: campus.areas }, 8),
-    findRequests({ category: 'roommates', areas: campus.areas }, 6),
-    findListings({ categories: ['gadgets', 'gadget_repair'] }, 4),
+    findRequests({ category: 'roommates', country: 'NG', areas: campus.areas }, 6),
+    findListings({ categories: ['gadgets', 'gadget_repair'], country: 'NG', city: 'Port Harcourt' }, 4),
   ]);
   const areas = campus.areas.join(', ').replace(/, ([^,]*)$/, ' and $1');
   return (

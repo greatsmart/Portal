@@ -1,6 +1,6 @@
 # Portal
 
-A place for people in Port Harcourt to find, offer and ask for homes, cars, gadgets and the services that look after them.
+A place to find, offer and ask for homes, cars, gadgets, lessons and services, in any country. It started in Port Harcourt.
 
 Buyers and sellers deal with each other directly. Portal does not handle payments.
 
@@ -11,11 +11,17 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Tagging:** `@name` links to a person and tells them, `#topic` opens the reels that use it.
 - **Campus** at `/campus`: rooms, flatmates and requests near UNIPORT, RSU and IAUE. Rent listings can show the price split between people.
 - **Navon** at `/navon`: an AI search helper. It turns “a two-bedroom in Woji under 1.5 million” into a search and shows the matching listings. It never reads what sellers write, so a listing can't steer it. It stays hidden until `ANTHROPIC_API_KEY` is set. When the AI can't answer, for example without credit, it matches plain words to the filters instead (`lib/navon-simple.ts`), and tries the AI again after five minutes.
+- **Any country:** listings, requests and profiles have a country and a city, and prices keep the seller’s currency. Portal does not convert prices. Online services show in every country. A visitor starts in the country Vercel reports for them, and can change it.
+- **Deals** at `/deals`: two people write down what they agreed, for how much and when. The other person accepts, and only the buyer can mark it finished. Both get a receipt to print. Portal never touches the money.
+- **Saved searches** at `/account/searches`: a new match, or a price that drops into range, shows under Activity, and by email for people who ask for it.
+- **Your week** at `/account/report`: what a seller’s listings did in seven days, how the prices compare, and what would help.
+- **QR menus** at `/account/menu`: a menu or price list at `/m/<name>`, with a code to print and an order button for WhatsApp.
+- **From the makers** at `/makers`: the owner’s other projects, labelled as their own.
 - **Listings** with photos, prices, areas, search and filters. A listing without a photo shows a coloured picture for its kind.
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.
 - **Messages** on the site, plus WhatsApp and Call for sellers who add a phone number. Members open a number one at a time, up to 40 people a day.
-- **Safety:** reviews only after both people have written to each other, blocking, reports, and and a `/team` page to deal with reports, give badges and close accounts. Chat warns about messages that ask for codes or quick payment.
+- **Safety:** reviews only after a finished deal, blocking, reports, and a `/team` page to deal with reports, give badges and close accounts. Chat warns about messages that ask for codes or quick payment.
 
 ## Security
 
@@ -50,7 +56,8 @@ Without a database the site runs as a **preview**: sample people and posts from 
    `insert into private.admins select id from auth.users where email = 'you@example.com';`
    Then turn on two-step sign-in in your account. The team page stays closed until you do. Turn it on for Supabase, Vercel and GitHub too
 5. For Navon, set `ANTHROPIC_API_KEY` in Vercel, with a monthly spending limit on the key. The database allows 20 questions a day for each member and 300 for the site; the preview allows about 100 a day for each running server. The default model, Claude Opus 5.6, needs 30-day data retention on the Anthropic account.
-6. Have a lawyer review `/terms` and `/privacy`, then remove the draft notes.
+6. For emails, set `RESEND_API_KEY`, `MAIL_FROM`, `CRON_SECRET` and `SUPABASE_SECRET_KEY`. `vercel.json` calls `/api/daily` once a day at 06:00 UTC. It sends the match emails, and a report each week to every seller who asked for one.
+7. Have a lawyer review `/terms` and `/privacy`, then remove the draft notes.
 
 ## Work on it
 
@@ -61,10 +68,12 @@ You need Node.js 22 and pnpm. The live version also needs Docker for a local dat
 | `pnpm install` | Installs everything |
 | `pnpm dev` | Runs the site at http://localhost:3000 |
 | `pnpm exec supabase start` | Starts a local database, and prints the values for `.env.local` |
-| `pnpm test` | Checks prices, phone numbers and links |
+| `pnpm test` | Checks prices, places, phone numbers and links |
 | `pnpm test:db` | Checks who can see and change what. Needs the local database |
 | `pnpm typecheck` | Checks types |
 
 Access rules live in the database, in `supabase/migrations/`. Add a new migration for every change, and a test for every new rule.
+
+The team page shows how the market is doing: answers within 24 hours, people who come back, and which cities are active. Two accounts working together can still record a deal that never happened, so look at reports before trusting a new seller’s reviews.
 
 The sample photos in `public/sample/` are free to use with credit. The videos in `public/reels/` are made from them. `/photo-credits` names the photographers, so keep that page for as long as the photos are there.

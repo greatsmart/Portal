@@ -11,6 +11,7 @@ import { ListingGrid } from '@/components/posts';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
 import { CATEGORIES, count, timeAgo } from '@/lib/catalog';
 import { findListings, getComments, getPost, getRequest, isTeam } from '@/lib/data';
+import { placeText } from '@/lib/places';
 import { myId } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: PageProps<'/requests/[id]'>): Promise<Metadata> {
@@ -30,7 +31,7 @@ export default async function RequestPage({ params }: PageProps<'/requests/[id]'
     <div className="wrap page">
       <div className="two">
         <article>
-          <p className="quiet"><Link href={`/requests?category=${request.category}`}>{CATEGORIES[request.category].name}</Link> in {request.area}, posted {timeAgo(request.created_at)}</p>
+          <p className="quiet"><Link href={`/requests?category=${request.category}`}>{CATEGORIES[request.category].name}</Link> in {placeText(request)}, posted {timeAgo(request.created_at)}</p>
           <h1 className="sr">Looking for: {request.title}</h1>
           <RequestBoard request={request} />
           {post && (

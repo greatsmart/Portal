@@ -7,8 +7,11 @@ import { Icon } from '@/components/icons';
 import { KeepFresh } from '@/components/live';
 import { Avatar, PersonName } from '@/components/person';
 import { timeAgo } from '@/lib/catalog';
+import { DealForm, DealList } from '@/components/deals';
+import { Sheet } from '@/components/sheet';
+import { currencyOf } from '@/lib/places';
 import { ReportBox } from '@/components/tools';
-import { getConversation, getMessages } from '@/lib/data';
+import { getConversation, getListing, getMessages, myDeals } from '@/lib/data';
 import { riskIn } from '@/lib/risk';
 import { requireMe } from '@/lib/guard';
 
@@ -19,12 +22,25 @@ export default async function ConversationPage({ params }: PageProps<'/messages/
   const person = await requireMe(`/messages/${id}`);
   const conversation = await getConversation(id);
   if (!conversation) notFound();
-  const messages = await getMessages(id);
+  const [messages, deals] = await Promise.all([getMessages(id), myDeals(conversation.other.id)]);
+  const both = new Set(messages.map((m) => m.sender_id)).size > 1;
+  const asked = messages.findLast((m) => m.listing)?.listing;
+  const listing = both && asked ? await getListing(asked.id) : null;
+  const open = deals.filter((d) => d.status === 'proposed' || d.status === 'agreed');
   return (
     <div className="narrow page">
       <p><Link href="/messages">All messages</Link></p>
       <div className="seller"><Avatar person={conversation.other} size="l" /><h1><Link href={`/u/${conversation.other.handle}`}><PersonName person={conversation.other} /></Link></h1></div>
       <p className="quiet">Never pay for something you haven’t seen. <Link href="/safety">Safety advice</Link></p>
+      {both && (
+        <div className="deal-bar">
+          <Sheet className="button button-quiet button-small" title="Record a deal" button={<><Icon name="check" size={18} />Record a deal</>}>
+            <DealForm other={conversation.other} listing={listing} sell={listing ? listing.seller_id === person.id : person.trades.length > 0} currency={currencyOf(person.country)} />
+          </Sheet>
+          <p className="quiet">Agreed something? A record protects you both, and lets you review each other.</p>
+        </div>
+      )}
+      {open.length > 0 && <DealList deals={open} me={person.id} />}
       <ol className="chat">
         {messages.map((m) => {
           const about = m.listing ? { href: `/listing/${m.listing.id}`, title: m.listing.title } : m.request ? { href: `/requests/${m.request.id}`, title: m.request.title } : null;

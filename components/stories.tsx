@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { placeText } from '@/lib/places';
 import { CATEGORIES, postPath, priceText, timeAgo } from '@/lib/catalog';
 import { photoUrl } from '@/lib/supabase/config';
 import type { Person, Post } from '@/lib/types';
@@ -74,7 +75,7 @@ export function Stories({ stories, live }: { stories: Story[]; live: LiveNow[] }
             <button type="button" className="viewer-next" onClick={() => step(1)}><span className="sr">Next</span></button>
             <footer>
               {post.listing ? (
-                <><p className="price">{priceText(post.listing.price, post.listing.price_unit)}</p><p>{post.listing.title}, {post.listing.area}</p></>
+                <><p className="price">{priceText(post.listing.price, post.listing.price_unit, post.listing.currency)}</p><p>{post.listing.title}, {placeText(post.listing)}</p></>
               ) : photo && <p>{post.body}</p>}
               <Link className="button" href={post.video ? `/reels?v=${post.id}` : postPath(post)}>{post.listing ? `See this ${CATEGORIES[post.listing.category].property ? 'property' : 'offer'}` : post.video ? 'Watch the reel' : 'See the post'}</Link>
             </footer>

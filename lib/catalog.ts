@@ -1,7 +1,9 @@
+import { dialOf, money } from './places.ts';
+
 export type Category =
   | 'homes_rent' | 'roommates' | 'homes_sale' | 'land' | 'car_hire' | 'home_repair' | 'ac_equipment' | 'gadgets' | 'gadget_repair'
-  | 'car_repair';
-export type PriceUnit = 'total' | 'year' | 'month' | 'day' | 'job';
+  | 'car_repair' | 'tutors' | 'online_services' | 'beauty';
+export type PriceUnit = 'total' | 'year' | 'month' | 'day' | 'hour' | 'job';
 
 type CategoryInfo = { name: string; tag: string; unit: PriceUnit; property: boolean; advice: string };
 
@@ -36,7 +38,21 @@ export const CATEGORIES: Record<Category, CategoryInfo> = {
     advice: 'Back up your files and sign out of your accounts first. Agree the price in a message, and test the device before you pay the balance.',
   },
   car_repair: { name: 'Car repairs', tag: 'Car repairs', unit: 'job', property: false, advice: REPAIR_ADVICE },
+  tutors: {
+    name: 'Tutors and lessons', tag: 'Lessons', unit: 'hour', property: false,
+    advice: 'Ask for a short trial lesson, agree the days and the price for each lesson in a deal, and pay for a few lessons at a time. A parent should join a child’s first lesson.',
+  },
+  online_services: {
+    name: 'Online services', tag: 'Online service', unit: 'job', property: false,
+    advice: 'Write down what you will get and by when in a deal, look at earlier work, and pay in stages.',
+  },
+  beauty: {
+    name: 'Beauty and photography', tag: 'Beauty and photos', unit: 'job', property: false,
+    advice: 'Look at real photos of earlier work, and agree the date, the price and any deposit in a deal.',
+  },
 };
+/** Work that can be done online for someone in any country. The database allows no other kinds. */
+export const canBeRemote = (category: string) => category === 'tutors' || category === 'online_services';
 export const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[];
 export const isCategory = (value: unknown): value is Category =>
   typeof value === 'string' && Object.hasOwn(CATEGORIES, value);
@@ -46,13 +62,13 @@ export const GROUPS = {
   homes: { name: 'Homes and land', any: 'Any kind', categories: ['homes_rent', 'roommates', 'homes_sale', 'land'] },
   cars: { name: 'Cars', any: 'Any car', categories: ['car_hire'] },
   gadgets: { name: 'Gadgets', any: 'Any gadget', categories: ['gadgets', 'gadget_repair'] },
-  services: { name: 'Services', any: 'Any service', categories: ['home_repair', 'ac_equipment', 'gadget_repair', 'car_repair'] },
+  services: { name: 'Services', any: 'Any service', categories: ['tutors', 'online_services', 'beauty', 'home_repair', 'ac_equipment', 'gadget_repair', 'car_repair'] },
 } satisfies Record<string, { name: string; any: string; categories: Category[] }>;
 export type Group = keyof typeof GROUPS;
 export const isGroup = (value: unknown): value is Group => typeof value === 'string' && Object.hasOwn(GROUPS, value);
 
-/** The words people in Nigeria use for how used something is. */
-export const CONDITIONS = { new: 'Brand new', foreign_used: 'Foreign used', local_used: 'Nigerian used' } as const;
+/** The words people in West Africa use for how used something is. */
+export const CONDITIONS = { new: 'Brand new', foreign_used: 'Foreign used', local_used: 'Locally used' } as const;
 export type Condition = keyof typeof CONDITIONS;
 export const isCondition = (value: unknown): value is Condition => typeof value === 'string' && Object.hasOwn(CONDITIONS, value);
 /** Things people buy, where the condition matters. */
@@ -63,11 +79,13 @@ export const UNITS: Record<PriceUnit, { name: string; after: string }> = {
   year: { name: 'a year', after: ' a year' },
   month: { name: 'a month', after: ' a month' },
   day: { name: 'a day', after: ' a day' },
+  hour: { name: 'an hour', after: ' an hour' },
   job: { name: 'a job, starting from', after: ' a job' },
 };
 export const isUnit = (value: unknown): value is PriceUnit =>
   typeof value === 'string' && Object.hasOwn(UNITS, value);
 
+/** Parts of Port Harcourt, offered as suggestions there. Other cities type their own. */
 export const AREAS = [
   'Ada George', 'Alakahia', 'Aluu', 'Borokiri', 'Choba', 'D-Line', 'Diobu', 'Elelenwo', 'Eliozu', 'Mgbuoba', 'New GRA', 'Nkpolu', 'Old GRA',
   'Oyigbo', 'Peter Odili Road', 'Port Harcourt Town', 'Rukpokwu', 'Rumuodara', 'Rumuokoro', 'Rumuokwuta',
@@ -91,14 +109,12 @@ export const REPORT_REASONS = {
   other: 'Something else',
 } as const;
 
-const number = new Intl.NumberFormat('en-NG');
 const short = new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 });
 export const count = (n: number) => short.format(n);
 export const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
-export const naira = (amount: number) => `₦${number.format(amount)}`;
-export function priceText(price: number | null, unit: PriceUnit) {
+export function priceText(price: number | null, unit: PriceUnit, currency: string) {
   if (price === null) return 'Ask for the price';
-  return `${unit === 'job' ? 'From ' : ''}${naira(price)}${UNITS[unit].after}`;
+  return `${unit === 'job' ? 'From ' : ''}${money(price, currency)}${UNITS[unit].after}`;
 }
 
 /** Homes that friends can share, so the rent can be split. */
@@ -110,6 +126,14 @@ export function factsText(f: { beds: number | null; baths: number | null; seats:
     f.condition && CONDITIONS[f.condition],
     f.beds && plural(f.beds, 'bedroom'), f.baths && plural(f.baths, 'bathroom'), f.seats && plural(f.seats, 'seat'),
   ].filter((fact): fact is string => Boolean(fact));
+}
+
+/** How soon a seller usually answers, or null when it isn't worth saying. */
+export function replyText(minutes: number | null): string | null {
+  if (minutes === null || minutes > 2880) return null;
+  if (minutes <= 60) return 'Usually answers within an hour';
+  if (minutes <= 1440) return minutes <= 360 ? 'Usually answers within a few hours' : 'Usually answers within a day';
+  return 'Usually answers within two days';
 }
 
 type Linked = { id: string; kind: 'update' | 'listing' | 'request'; listing: { id: string } | null; request: { id: string } | null };
@@ -138,19 +162,23 @@ export function pieces(text: string): Piece[] {
 /** The topic in a web address, or undefined when it isn't one. Letters, numbers and _ only, so it is safe inside a search pattern. */
 export const toTopic = (raw: unknown) => (typeof raw === 'string' && /^[\p{L}\p{N}_]{2,40}$/u.test(raw) ? raw.toLowerCase() : undefined);
 
-/** Turns "0803 123 4567" into "+2348031234567". Returns null when it can't be a phone number. */
-export function toPhone(input: string): string | null {
-  const digits = input.replace(/[\s().-]/g, '');
-  if (/^0[789]\d{9}$/.test(digits)) return `+234${digits.slice(1)}`;
-  if (/^234\d{10}$/.test(digits)) return `+${digits}`;
+/** Turns "0803 123 4567" in Nigeria into "+2348031234567". Returns null when it can't be a phone number. */
+export function toPhone(input: string, country?: string | null): string | null {
+  const digits = input.replace(/[\s().-]/g, '').replace(/^00/, '+');
+  const dial = dialOf(country);
+  if (dial && /^\d+$/.test(digits)) {
+    if (digits.startsWith(dial) && digits.length >= dial.length + 7 && !digits.startsWith('0')) return toPhone(`+${digits}`);
+    // Most countries drop the first 0 after the country code. Italy keeps it.
+    return toPhone(`+${dial}${country === 'IT' ? digits : digits.replace(/^0/, '')}`);
+  }
   return /^\+[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
 export const whatsappUrl = (phone: string, text: string) =>
   `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
-/** Reads "2,500,000" or "₦2500000". Empty means no price; NaN means it wasn't a number. */
+/** Reads "2,500,000", "₦2500000" or "KES 5 000". Empty means no price; NaN means it wasn't a number. */
 export function toAmount(input: string): number | null {
-  const cleaned = input.replace(/[₦,\s]/g, '');
+  const cleaned = input.replace(/^\s*(?:[A-Za-z]{2,3}(?=[\s\d])|GH₵|[^\w\s-])\s*/, '').replace(/[,\s]/g, '');
   if (!cleaned) return null;
   const amount = /^\d+$/.test(cleaned) ? Number(cleaned) : NaN;
   return amount >= 1 && amount <= 100_000_000_000 ? amount : NaN;

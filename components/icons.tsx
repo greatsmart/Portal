@@ -53,6 +53,9 @@ const KINDS: Record<Category, React.ReactNode> = {
   ac_equipment: <><path d="M5 12h54v20H5z" /><path d="M11 26h42M48 18h4" /><path d="M18 39c-4 5 4 8 0 14M32 39c-4 5 4 8 0 14M46 39c-4 5 4 8 0 14" /></>,
   gadgets: <><rect x="6" y="10" width="38" height="28" rx="3" /><path d="M3 48h30" /><rect x="40" y="22" width="19" height="33" rx="4" fill="none" /><path d="M48 48h3" /></>,
   gadget_repair: <><rect x="8" y="6" width="28" height="50" rx="5" /><path d="M18 48h8M24 12l-5 9 7 4-5 9" /><path d="M58 26a9 9 0 0 1-12 9L44 56M40 26a9 9 0 0 1 8-9v8l5 3 5-2" /></>,
+  tutors: <><path d="M6 14h20a6 6 0 0 1 6 6v34a6 6 0 0 0-6-6H6zM58 14H38a6 6 0 0 0-6 6v34a6 6 0 0 1 6-6h20z" /><path d="M14 25h9M41 25h9M14 35h9M41 35h9" /></>,
+  online_services: <><rect x="8" y="12" width="48" height="32" rx="4" /><path d="M3 54h58M26 23l-7 6 7 6M38 23l7 6-7 6" /></>,
+  beauty: <><path d="M6 20h12l5-8h18l5 8h12v32H6z" /><circle cx="32" cy="35" r="10" /></>,
   car_repair: <><path d="M43 8a13 13 0 0 0-15 17L8 45a7 7 0 0 0 10 10l20-20A13 13 0 0 0 55 20l-8 8-8-3-3-8z" /></>,
 };
 

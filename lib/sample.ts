@@ -1,4 +1,4 @@
-import type { Alert, BuyerRequest, Comment, Facts, Listing, ListingBrief, Post, Profile, RequestBrief, Review } from './types';
+import type { Alert, BuyerRequest, Comment, Deal, Facts, Listing, ListingBrief, Menu, MenuItem, Post, Profile, RequestBrief, Review, SavedSearch, SellerReport } from './types';
 
 // Made-up people and posts for the preview. None of them are real offers.
 // The photos are openly licensed; /photo-credits names the photographers.
@@ -9,10 +9,10 @@ const pic = (...names: string[]) => names.map((name) => `/sample/${name}.webp`);
 const person = (
   n: number, handle: string, name: string, area: string, trades: Profile['trades'], is_checked: boolean, followers: number, about: string,
 ): Profile => ({
-  id: id(n), handle, name, area, trades, is_checked, about, followers, has_phone: false, closed: false, avatar: null, created_at: hoursAgo(24 * 40 * n),
+  id: id(n), handle, name, area, trades, is_checked, about, followers, country: 'NG', city: 'Port Harcourt', deals_done: trades.length ? n * 3 : 0, reply_minutes: trades.length ? n * 25 : null, has_phone: false, closed: false, avatar: null, created_at: hoursAgo(24 * 40 * n),
 });
 
-const [homes, cars, cooling, build, motors, ada, boma, femi, gadgets] = [
+const [homes, cars, cooling, build, motors, ada, boma, femi, gadgets, amara, kwame] = [
   person(1, 'garden-city-homes', 'Garden City Homes', 'New GRA', ['homes_rent', 'homes_sale', 'land'], true, 1284,
     'We let and sell homes across Port Harcourt. We show every property ourselves and never ask for money before you have seen it.'),
   person(2, 'bright-wheels', 'Bright Wheels', 'Trans-Amadi', ['car_hire'], true, 862,
@@ -28,8 +28,12 @@ const [homes, cars, cooling, build, motors, ada, boma, femi, gadgets] = [
   person(8, 'femi-o', 'Femi O.', 'Old GRA', [], false, 41, ''),
   person(9, 'pixel-corner', 'Pixel Corner', 'Rumuokwuta', ['gadgets', 'gadget_repair'], true, 976,
     'Phones, laptops, TVs and sound. Everything is tested in front of you and comes with a receipt. We repair too, and most jobs take a day.'),
+  { ...person(10, 'amara-teaches', 'Amara Teaches', 'D-Line', ['tutors'], true, 388,
+    'Maths and physics for secondary school and first-year students. Lessons online or at your home in Port Harcourt.'), reply_minutes: 35, deals_done: 41 },
+  { ...person(11, 'kwame-studio', 'Kwame Studio', 'Osu', ['online_services', 'beauty'], false, 164,
+    'Logos, flyers and event photos from Accra.'), country: 'GH', city: 'Accra', reply_minutes: 140, deals_done: 12 },
 ];
-export const samplePeople = [homes, cars, cooling, build, motors, gadgets, ada, boma, femi];
+export const samplePeople = [homes, cars, cooling, build, motors, gadgets, amara, kwame, ada, boma, femi];
 
 /** The made-up member whose account the preview shows. */
 export const SAMPLE_ME = ada.id;
@@ -37,10 +41,10 @@ export const sampleFollows = [homes.id, cooling.id];
 
 const listing = (
   n: number, seller: Profile, category: Listing['category'], title: string, price: number | null, price_unit: Listing['price_unit'],
-  area: string, hours: number, photos: string[], description: string, facts: Partial<Facts> = {}, papers_checked = false,
+  area: string, hours: number, photos: string[], description: string, facts: Partial<Facts & Pick<Listing, 'country' | 'city' | 'currency' | 'remote'>> = {}, papers_checked = false,
 ): Listing => ({
   id: id(100 + n), seller_id: seller.id, seller, category, title, description, price, price_unit, area, photos,
-  beds: null, baths: null, seats: null, condition: null, ...facts,
+  country: 'NG', city: 'Port Harcourt', currency: 'NGN', remote: false, beds: null, baths: null, seats: null, condition: null, ...facts,
   status: 'active', papers_checked, created_at: hoursAgo(hours), post: { id: id(400 + n) }, saved: n === 2,
 });
 
@@ -80,13 +84,19 @@ export const sampleListings: Listing[] = [
     'Soft pads, a long cable and strong bass. Good for lectures and long bus rides.', { condition: 'foreign_used' }),
   listing(17, boma, 'gadgets', 'Android phone, 128 GB', 92_000, 'total', 'Choba', 8, pic('android-phone'),
     'I have used it for one year and I am changing my phone. No cracks, and the battery is fine.\n\nI still have the box and the receipt. Meet me at the school gate and test it.', { condition: 'local_used' }),
+  listing(18, amara, 'tutors', 'Maths lessons, online or at your home', 4_000, 'hour', 'D-Line', 7, [],
+    'For WAEC, JAMB and first-year maths.\n\nThe first half hour is free, so you can see if we fit. Online lessons need a phone or laptop with a camera. I send a short note to parents after every lesson.', { remote: true }),
+  listing(19, kwame, 'online_services', 'Logo and flyer design in three days', 600, 'job', 'Osu', 21, [],
+    'You get two ideas, two rounds of changes, and files for print and social media.\n\nI work with small shops, churches and events in any country.', { country: 'GH', city: 'Accra', currency: 'GHS', remote: true }),
+  listing(20, kwame, 'beauty', 'Birthday and graduation photos', 900, 'job', 'Osu', 44, [],
+    'One hour outdoors in Accra and 20 edited pictures within a week.\n\nTravel inside Accra is included.', { country: 'GH', city: 'Accra', currency: 'GHS' }),
 ];
 
 const request = (
   n: number, buyer: Profile, category: BuyerRequest['category'], title: string, budget: number | null,
   area: string, hours: number, details: string,
 ): BuyerRequest => ({
-  id: id(200 + n), buyer_id: buyer.id, buyer, category, title, details, budget, area, status: 'open', created_at: hoursAgo(hours), post: { id: id(500 + n) },
+  id: id(200 + n), buyer_id: buyer.id, buyer, category, title, details, budget, area, country: 'NG', city: 'Port Harcourt', currency: 'NGN', status: 'open', created_at: hoursAgo(hours), post: { id: id(500 + n) },
 });
 export const sampleRequests: BuyerRequest[] = [
   request(1, ada, 'homes_rent', 'Two-bedroom flat near Woji or Elelenwo', 1_500_000, 'Woji', 4.5,
@@ -134,16 +144,16 @@ export const sampleComments: Record<string, Comment[]> = {
   [id(603)]: [comment(11, femi, 13, 'That wall is a masterpiece.')],
 };
 
-const brief = ({ id: key, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats, condition }: Listing): ListingBrief =>
-  ({ id: key, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats, condition });
-const wanted = ({ id: key, category, title, details, budget, area }: BuyerRequest): RequestBrief => ({ id: key, category, title, details, budget, area });
+const brief = ({ id: key, category, title, description, price, price_unit, currency, area, city, country, remote, photos, papers_checked, beds, baths, seats, condition }: Listing): ListingBrief =>
+  ({ id: key, category, title, description, price, price_unit, currency, area, city, country, remote, photos, papers_checked, beds, baths, seats, condition });
+const wanted = ({ id: key, category, title, details, budget, currency, area, city, country }: BuyerRequest): RequestBrief => ({ id: key, category, title, details, budget, currency, area, city, country });
 
 const post = (key: string, author: Profile, likes: number, created_at: string, rest: Partial<Post>): Post => ({
   id: key, kind: 'update', body: '', photos: [], status: 'live', likes, comments: sampleComments[key]?.length ?? 0, created_at, author,
   listing: null, request: null, liked: key === id(603), saved: key === id(402),
   video: null, poster: null, tagged: null, takes: 0, runs: 0, vote: null, ...rest,
 });
-const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30, 47, 71, 35, 88, 52, 41, 29, 17];
+const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30, 47, 71, 35, 88, 52, 41, 29, 17, 44, 23, 36];
 const requestLikes = [7, 3, 11, 2, 18, 6];
 const reel = (name: string, body: string, tagged?: number, takes = 0, runs = 0): Partial<Post> => ({
   video: `/reels/${name}.mp4`, poster: `/reels/${name}.webp`, body, takes, runs, tagged: tagged === undefined ? null : brief(sampleListings.find((l) => l.id === id(100 + tagged))!),
@@ -191,7 +201,39 @@ const aboutPost = (key: string): Alert['post'] => {
   const p = samplePosts.find((one) => one.id === key)!;
   return { id: p.id, kind: p.kind, body: p.body, listing: p.listing, request: p.request };
 };
+const deal = (n: number, seller: Profile, title: string, amount: number, status: Deal['status'], hours: number, rest: Partial<Deal> = {}): Deal => ({
+  id: id(900 + n), seller, buyer: ada, proposed_by: seller.id, listing: null, title, amount, currency: 'NGN', terms: '', starts_at: null, status,
+  created_at: hoursAgo(hours), agreed_at: status === 'proposed' ? null : hoursAgo(hours - 1), done_at: status === 'done' ? hoursAgo(hours - 20) : null, ...rest,
+});
+export const sampleDeals: Deal[] = [
+  deal(1, amara, 'Four maths lessons for my sister', 16_000, 'proposed', 2, {
+    starts_at: '2027-01-09T10:00:00', terms: 'Four online lessons of one hour, on Saturdays. If one of us cancels a day before, we move the lesson.', listing: { id: id(118), title: 'Maths lessons, online or at your home' },
+  }),
+  deal(2, cooling, 'AC servicing and gas refill', 15_000, 'done', 122, { terms: 'One split unit. The visit is free with the service.', listing: { id: id(103), title: 'AC servicing and gas refill' } }),
+];
+export const sampleSearches: SavedSearch[] = [
+  { id: id(951), words: '', categories: ['homes_rent'], country: 'NG', city: 'Port Harcourt', area: '', currency: 'NGN', min_price: null, max_price: 1_500_000, created_at: hoursAgo(90) },
+];
+const week = (visitors: number, writers: number, numbers: number, followers: number, deals: number) => ({ visitors, writers, numbers, followers, deals });
+/** What a seller sees each week. The numbers are made up, like everything in the preview. */
+export const sampleReport: SellerReport = {
+  now: week(42, 6, 9, 5, 2), before: week(31, 4, 7, 2, 1), reply_minutes: 95, usual_reply: 140,
+  listings: [
+    { ...brief(sampleListings[2]), visitors: 27, writers: 4, usual_price: 18_000 },
+    { ...brief(sampleListings[7]), visitors: 15, writers: 2, usual_price: null },
+  ],
+};
+export const sampleMenu: Menu = { owner_id: ada.id, title: 'Ada’s Kitchen', note: 'Made to order. Ready in about 25 minutes.', currency: 'NGN', phone: null, is_open: true };
+export const sampleMenuItems: MenuItem[] = [
+  { id: id(971), section: 'Rice', name: 'Jollof rice and chicken', about: 'With fried plantain', price: 3_500, available: true },
+  { id: id(972), section: 'Rice', name: 'Fried rice and turkey', about: '', price: 4_500, available: true },
+  { id: id(973), section: 'Soups', name: 'Native soup and pounded yam', about: 'Fresh fish and periwinkle', price: 5_000, available: true },
+  { id: id(974), section: 'Soups', name: 'Egusi and garri', about: '', price: 3_000, available: false },
+  { id: id(975), section: 'Drinks', name: 'Zobo', about: 'Cold, no added sugar', price: 800, available: true },
+];
 export const sampleAlerts: Alert[] = [
+  { id: 8, kind: 'deal', seen: false, created_at: hoursAgo(2), actor: amara, post: null, comment: null, deal: sampleDeals[0] },
+  { id: 7, kind: 'match', seen: false, created_at: hoursAgo(3), actor: homes, post: aboutPost(id(411)), comment: null },
   { id: 6, kind: 'mention', seen: false, created_at: hoursAgo(0.4), actor: boma, post: aboutPost(id(611)), comment: { body: sampleComments[id(611)][1].body } },
   { id: 5, kind: 'comment', seen: true, created_at: hoursAgo(3.8), actor: homes, post: aboutPost(id(501)), comment: { body: sampleComments[id(501)][0].body } },
   { id: 4, kind: 'like', seen: true, created_at: hoursAgo(4.2), actor: boma, post: aboutPost(id(501)), comment: null },

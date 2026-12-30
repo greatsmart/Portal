@@ -1,4 +1,6 @@
-import { AREAS, CAMPUSES, CATEGORIES, CATEGORY_KEYS, isCampus, isCategory, naira, type Campus, type Category } from './catalog.ts';
+import { AREAS, CAMPUSES, CATEGORIES, CATEGORY_KEYS, isCampus, isCategory, type Campus, type Category } from './catalog.ts';
+
+import { cityKey, countryName, isCountry, isCurrency, money, toPlace } from './places.ts';
 
 export type Turn = { who: 'you' | 'navon'; text: string };
 const MOST_TURNS = 11;
@@ -19,15 +21,16 @@ export function readTurns(raw: unknown): Turn[] | null {
   return turns.at(-1)?.who === 'you' ? turns : null;
 }
 
-export const RULES = `You are Navon, the AI search helper of Portal, a site where people in Port Harcourt, Nigeria find, offer and ask for homes, cars, gadgets and repairs.
+export const RULES = `You are Navon, the AI search helper of Portal, a site where people in any country find, offer and ask for homes, cars, gadgets, lessons, repairs and other services.
 Turn what the person wants into a search of Portal's listings, and answer questions about using Portal safely.
 
 How search works:
 - When the person is looking for something, fill in "search". The site runs it and shows the matching listings under your reply, or says that there are none.
 - You never see the listings. So never say what was found, how many there are, what something costs, or that anything is available. Say what you are searching for.
 - "category" is the kind of listing. Leave it null only when nothing fits.
-- "area" is one of Portal's areas. "campus" is for students near a university; use it instead of an area. If a place isn't in either list, leave both null and say so.
-- "min_price" and "max_price" are whole naira. "500k" is 500000 and "2m" is 2000000. Rent is usually for a year.
+- "country" is a two-letter country code such as NG, GH or GB, and "city" is the city's usual English name. Fill them in when the person names a place, and give the country of a city you know. Leave both null when they don't.
+- "area" is one of the areas we know in Port Harcourt, Nigeria. "campus" is for students near a university; use it instead of an area.
+- "min_price" and "max_price" are whole numbers. "currency" is their three-letter code when the person names one or it is clear from the place; otherwise null. "500k" is 500000 and "2m" is 2000000. Rent is usually for a year.
 - "beds" is the lowest number of bedrooms.
 - "words" is one or two plain words that a matching title must contain, such as "iPhone" or "generator". Every extra word hides results, so leave it empty when the other fields say it all.
 - Keep what the person said earlier, and change only what they changed. If you need one more detail to search at all, ask one short question and leave "search" null.
@@ -59,13 +62,16 @@ export const ANSWER = {
           words: { type: 'string' },
           category: nullable({ type: 'string', enum: CATEGORY_KEYS } as const),
           area: nullable({ type: 'string', enum: AREAS } as const),
+          country: nullable({ type: 'string', description: 'Two-letter code' } as const),
+          city: nullable({ type: 'string' } as const),
+          currency: nullable({ type: 'string', description: 'Three-letter code' } as const),
           campus: nullable({ type: 'string', enum: Object.keys(CAMPUSES) } as const),
           min_price: nullable({ type: 'integer' } as const),
           max_price: nullable({ type: 'integer' } as const),
           beds: nullable({ type: 'integer' } as const),
           order: { type: 'string', enum: ['new', 'low', 'high'], description: 'Newest, lowest price or highest price first' },
         },
-        required: ['words', 'category', 'area', 'campus', 'min_price', 'max_price', 'beds', 'order'],
+        required: ['words', 'category', 'country', 'city', 'currency', 'area', 'campus', 'min_price', 'max_price', 'beds', 'order'],
         additionalProperties: false,
       }, { type: 'null' }],
     },
@@ -75,7 +81,7 @@ export const ANSWER = {
 } as const;
 
 export type Search = {
-  q?: string; categories?: Category[]; area?: string; areas?: readonly string[]; min?: number; max?: number; beds?: number; sort: 'new' | 'low' | 'high';
+  q?: string; categories?: Category[]; country?: string; city?: string; currency?: string; area?: string; areas?: readonly string[]; min?: number; max?: number; beds?: number; sort: 'new' | 'low' | 'high';
 };
 const whole = (value: unknown, most: number) => (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= most ? Number(value) : undefined);
 
@@ -85,14 +91,18 @@ export function readSearch(raw: unknown): Search | null {
   const r = raw as Record<string, unknown>;
   const words = typeof r.words === 'string' ? r.words.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 3).join(' ') : '';
   const area = AREAS.find((a) => a === r.area);
+  const campus = !area && isCampus(r.campus) ? CAMPUSES[r.campus as Campus] : undefined;
+  const known = area || campus;
+  const country = known ? 'NG' : isCountry(r.country) ? r.country : undefined;
+  const city = known ? 'Port Harcourt' : typeof r.city === 'string' && cityKey(r.city) ? toPlace(r.city) : undefined;
   const search: Search = {
     q: words || undefined,
     categories: isCategory(r.category) ? [r.category] : undefined,
-    area, areas: !area && isCampus(r.campus) ? CAMPUSES[r.campus as Campus].areas : undefined,
+    country, city, currency: isCurrency(r.currency) ? r.currency : undefined, area, areas: campus?.areas,
     min: whole(r.min_price, 100_000_000_000), max: whole(r.max_price, 100_000_000_000), beds: whole(r.beds, 50),
     sort: r.order === 'low' || r.order === 'high' ? r.order : 'new',
   };
-  const { sort: _, ...asked } = search;
+  const { sort: _, currency: __, ...asked } = search;
   return Object.values(asked).some((v) => v !== undefined) ? search : null;
 }
 
@@ -100,12 +110,13 @@ export function readSearch(raw: unknown): Search | null {
 export function searchText(s: Search): string {
   return [
     s.categories?.map((c) => CATEGORIES[c].name).join(' or ') ?? 'Everything', s.q && `“${s.q}”`, s.beds && `${s.beds}+ bedrooms`,
-    s.area ?? s.areas?.join(', '), s.min && `from ${naira(s.min)}`, s.max && `up to ${naira(s.max)}`,
+    [s.area ?? s.areas?.join(', '), s.city, s.country && countryName(s.country)].filter(Boolean).join(', '),
+    s.min && `from ${money(s.min, s.currency ?? 'NGN')}`, s.max && `up to ${money(s.max, s.currency ?? 'NGN')}`,
   ].filter(Boolean).join(' · ');
 }
 /** The same search on the Explore page, or undefined when that page has no filter for part of it. */
 export function searchPath(s: Search): string | undefined {
   if (s.areas || s.beds || (s.categories && s.categories.length > 1)) return undefined;
-  const params = Object.entries({ q: s.q, category: s.categories?.[0], area: s.area, min: s.min, max: s.max, sort: s.sort === 'new' ? undefined : s.sort });
+  const params = Object.entries({ q: s.q, category: s.categories?.[0], country: s.country ?? 'any', city: s.city, area: s.area, currency: s.min || s.max ? s.currency : undefined, min: s.min, max: s.max, sort: s.sort === 'new' ? undefined : s.sort });
   return `/browse?${new URLSearchParams(params.flatMap(([key, value]) => (value === undefined ? [] : [[key, String(value)]])))}`;
 }

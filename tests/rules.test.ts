@@ -33,7 +33,7 @@ async function useTwoStep(who: Someone) {
   assert.ifError(error);
   assert.ifError((await who.db.auth.mfa.challengeAndVerify({ factorId: data!.id, code: codeFor(data!.totp.secret) })).error);
 }
-const home = { category: 'homes_rent', title: 'Two-bedroom flat', description: 'A quiet flat with water and light.', price: 900000, price_unit: 'year', area: 'Woji' };
+const home = { category: 'homes_rent', title: 'Two-bedroom flat', description: 'A quiet flat with water and light.', price: 900000, price_unit: 'year', area: 'Woji', city: 'Port Harcourt', country: 'NG', currency: 'NGN' };
 
 let seller: Someone, buyer: Someone, stranger: Someone, team: Someone;
 const guest = open();
@@ -50,6 +50,21 @@ const post = async (who = seller, extra = {}) => {
   assert.ifError(error);
   return data!.id as string;
 };
+/** Both people write, agree and finish a deal. */
+async function talk(a: Someone, b: Someone) {
+  const chat = (await a.db.rpc('open_conversation', { other: b.id })).data as string;
+  assert.ifError((await a.db.from('messages').insert({ conversation_id: chat, body: 'Is it free?' })).error);
+  assert.ifError((await b.db.from('messages').insert({ conversation_id: chat, body: 'Yes it is.' })).error);
+}
+const offer = (other: Someone, extra = {}) => ({ other: other.id, i_sell: true, listing: null, title: 'Tiling job', amount: 50000, currency: 'NGN', terms: '', starts_at: null, ...extra });
+const answer = (who: Someone, id: string, say: string) => who.db.rpc('answer_deal', { deal: id, answer: say });
+async function deal(from: Someone, to: Someone) {
+  const { data, error } = await from.db.rpc('propose_deal', offer(to));
+  assert.ifError(error);
+  assert.ifError((await answer(to, data, 'accept')).error);
+  assert.ifError((await answer(to, data, 'done')).error);
+  return data as string;
+}
 const refused = (result: { error: unknown; data?: unknown }) =>
   assert.ok(result.error || (Array.isArray(result.data) && result.data.length === 0), 'should have been refused');
 
@@ -93,13 +108,12 @@ test('the team can hide a listing, and the seller cannot bring it back', async (
   refused(await seller.db.from('listings').update({ status: 'active' }).eq('id', id).select('id'));
 });
 
-test('only the two people in a conversation can read it, and reviews need both to have written', async () => {
+test('only the two people in a conversation can read it, and reviews need a finished deal', async () => {
   const { data: chat, error } = await buyer.db.rpc('open_conversation', { other: seller.id });
   assert.ifError(error);
   assert.equal((await seller.db.rpc('open_conversation', { other: buyer.id })).data, chat);
   assert.ifError((await buyer.db.from('messages').insert({ conversation_id: chat, body: 'Is it free?' })).error);
   const review = { seller_id: seller.id, rating: 5, body: 'Very easy to deal with.' };
-  refused(await buyer.db.from('reviews').insert(review).select('id'));
   assert.ifError((await seller.db.from('messages').insert({ conversation_id: chat, body: 'Yes it is.' })).error);
   assert.equal((await buyer.db.from('messages').select('body').eq('conversation_id', chat)).data?.length, 2);
 
@@ -109,6 +123,8 @@ test('only the two people in a conversation can read it, and reviews need both t
   refused(await stranger.db.from('conversation_reads').insert({ conversation_id: chat, user_id: stranger.id }).select());
   refused(await stranger.db.from('conversations').insert({ low_id: [buyer.id, seller.id].sort()[0], high_id: [buyer.id, seller.id].sort()[1] }).select());
 
+  refused(await buyer.db.from('reviews').insert(review).select('id'));
+  await deal(seller, buyer);
   refused(await stranger.db.from('reviews').insert(review).select('id'));
   assert.ifError((await buyer.db.from('reviews').insert(review)).error);
   refused(await buyer.db.from('reviews').insert(review).select('id'));
@@ -456,4 +472,150 @@ test('Navon answers members only, 20 questions a day', async () => {
   sql(`update private.navon_use set used = 300 where user_id = '${me.id}'`);
   assert.equal((await buyer.db.rpc('ask_navon')).data, 'site');
   sql('delete from private.navon_use');
+});
+
+test('a listing says where it is, and only lessons and online work can be everywhere', async () => {
+  const { city: _, ...nowhere } = home;
+  refused(await seller.db.from('listings').insert(nowhere).select('id'));
+  refused(await seller.db.from('listings').insert({ ...home, country: 'Nigeria' }).select('id'));
+  refused(await seller.db.from('listings').insert({ ...home, currency: 'naira' }).select('id'));
+  refused(await seller.db.from('listings').insert({ ...home, remote: true }).select('id'));
+  const id = await post(seller, { category: 'tutors', title: 'Maths lessons', price_unit: 'hour', remote: true, city: 'Bogotá', country: 'CO', currency: 'COP', area: '' });
+  assert.equal((await guest.from('listings').select('city_key').eq('id', id).single()).data?.city_key, 'bogota');
+  const near = await guest.from('listings').select('id, seller:profiles!listings_seller_id_fkey(standing)').or('remote.is.true,and(country.eq.GH,city_key.eq."accra",area.ilike."Osu")')
+    .order('seller(standing)', { ascending: false }).eq('id', id);
+  assert.equal(near.data?.length, 1, JSON.stringify(near.error));
+});
+
+test('a deal needs both people, and only the buyer can finish it', async () => {
+  const [a, b, c] = await Promise.all(['Maker', 'Payer', 'Nosy'].map(join));
+  refused(await a.db.rpc('propose_deal', offer(b)));
+  await talk(b, a);
+  refused(await a.db.rpc('propose_deal', offer(b, { listing: await post(seller) })));
+  refused(await guest.rpc('propose_deal', offer(b)));
+  const { data: id, error } = await a.db.rpc('propose_deal', offer(b));
+  assert.ifError(error);
+  assert.deepEqual((await b.db.from('alerts').select('kind, deal_id').eq('kind', 'deal')).data, [{ kind: 'deal', deal_id: id }]);
+  refused(await answer(a, id, 'accept'));
+  refused(await answer(c, id, 'accept'));
+  refused(await answer(b, id, 'done'));
+  assert.ifError((await answer(b, id, 'accept')).error);
+  refused(await answer(a, id, 'done'));
+  refused(await a.db.from('deals').update({ status: 'done' }).eq('id', id).select('id'));
+  refused(await a.db.from('deals').update({ amount: 1 }).eq('id', id).select('id'));
+  refused(await c.db.from('deals').select('id').eq('id', id));
+  refused(await guest.from('deals').select('id'));
+  refused(await b.db.from('reviews').insert({ seller_id: a.id, rating: 5, body: 'Not finished yet.' }).select('id'));
+  assert.ifError((await answer(b, id, 'done')).error);
+  refused(await answer(b, id, 'cancel'));
+  assert.ifError((await b.db.from('reviews').insert({ seller_id: a.id, rating: 5, body: 'Good and on time.' })).error);
+  assert.ifError((await a.db.from('reviews').insert({ seller_id: b.id, rating: 5, body: 'Paid when agreed.' })).error);
+  refused(await c.db.from('reviews').insert({ seller_id: a.id, rating: 1, body: 'Never met them.' }).select('id'));
+  const { data } = await guest.from('profiles').select('deals_done, standing').eq('id', a.id).single();
+  assert.equal(data?.deals_done, 1);
+  assert.ok(data!.standing > 35);
+  refused(await a.db.from('profiles').update({ standing: 100 }).eq('id', a.id).select('id'));
+  refused(await a.db.from('profiles').update({ deals_done: 100 }).eq('id', a.id).select('id'));
+});
+
+test('slow answers count while they wait', async () => {
+  const slow = await join('Slow');
+  for (const name of ['One', 'Two', 'Three']) {
+    const who = await join(name);
+    const chat = (await who.db.rpc('open_conversation', { other: slow.id })).data;
+    await who.db.from('messages').insert({ conversation_id: chat, body: 'Hello?' });
+  }
+  sql(`update messages set created_at = now() - interval '3 days' where conversation_id in (select id from conversations where '${slow.id}' in (low_id, high_id))`);
+  sql(`select private.refresh_standing('${slow.id}')`);
+  assert.equal((await guest.from('profiles').select('reply_minutes').eq('id', slow.id).single()).data?.reply_minutes, 4320);
+});
+
+test('saved searches are private and alert only for real matches', async () => {
+  const [looker, maker, wary] = await Promise.all(['Looker', 'Maker', 'Wary'].map(join));
+  const search = { categories: ['homes_rent'], country: 'GH', city: 'accra', currency: 'GHS', max_price: 1000 };
+  for (const who of [looker, wary]) assert.ifError((await who.db.from('saved_searches').insert(search)).error);
+  await wary.db.from('blocks').insert({ blocked_id: maker.id });
+  refused(await looker.db.from('saved_searches').insert({ ...search, city: 'Accra' }).select('id'));
+  refused(await looker.db.from('saved_searches').insert({}).select('id'));
+  refused(await looker.db.from('saved_searches').insert({ words: 'flat', max_price: 5 }).select('id'));
+  refused(await maker.db.from('saved_searches').select('id'));
+  refused(await guest.from('saved_searches').select('id'));
+  const flat = { country: 'GH', city: 'Accra', currency: 'GHS', price: 900, area: 'Osu' };
+  const found = async () => (await looker.db.from('alerts').select('post_id').eq('kind', 'match')).data!.length;
+  await post(maker, { ...flat, city: 'Kumasi' });
+  await post(maker, { ...flat, currency: 'USD' });
+  await post(maker, { ...flat, category: 'homes_sale' });
+  const dear = await post(maker, { ...flat, price: 1500 });
+  assert.equal(await found(), 0);
+  await post(maker, flat);
+  assert.equal(await found(), 1);
+  assert.ifError((await maker.db.from('listings').update({ price: 950 }).eq('id', dear)).error);
+  assert.equal(await found(), 2, 'a lower price is news');
+  await maker.db.from('listings').update({ price: 940 }).eq('id', dear);
+  assert.equal(await found(), 2, 'but only once');
+  assert.equal((await wary.db.from('alerts').select('id')).data?.length, 0);
+  assert.ifError((await looker.db.from('saved_searches').insert(Array.from({ length: 19 }, (_, i) => ({ words: `boat ${i}` })))).error);
+  assert.equal((await looker.db.from('saved_searches').insert({ words: 'one more' })).error?.hint, 'too_many_searches');
+});
+
+test('sellers see how their week went, and nobody else does', async () => {
+  const [shop, fan] = await Promise.all(['Shop', 'Fan'].map(join));
+  const id = await post(shop);
+  const see = (visitor: string, listing: string | null = id) => guest.rpc('note_visit', { seller: shop.id, listing, visitor: visitor.repeat(32) });
+  for (const v of ['a', 'a', 'b', 'z']) assert.ifError((await see(v)).error);
+  await see('a', null);
+  await see('c', await post(seller));
+  await shop.db.rpc('note_visit', { seller: shop.id, listing: id, visitor: 'd'.repeat(32) });
+  await talk(fan, shop);
+  const { data } = await shop.db.rpc('my_report');
+  assert.equal(data.now.visitors, 2);
+  assert.equal(data.now.writers, 1);
+  assert.equal(data.listings[0].visitors, 2);
+  refused(await guest.rpc('my_report'));
+  refused(await shop.db.rpc('market_health'));
+  await fan.db.rpc('check_in');
+  assert.ifError((await team.db.rpc('market_health')).error);
+});
+
+test('daily emails go only to people who asked, once, and only through the server', async () => {
+  const server = open(env.SERVICE_ROLE_KEY);
+  // Earlier runs of these tests may have left some waiting.
+  sql('delete from public.email_choices');
+  const [reader, quiet, maker] = await Promise.all(['Reader', 'Quiet', 'Maker'].map(join));
+  for (const who of [reader, quiet]) await who.db.from('saved_searches').insert({ words: 'accordion' });
+  assert.ifError((await reader.db.from('email_choices').insert({ matches: true, weekly: true })).error);
+  refused(await reader.db.from('email_choices').insert({ matches: true, user_id: quiet.id }).select('user_id'));
+  await post(maker, { title: 'Red accordion lessons', category: 'tutors' });
+  for (const name of ['take_match_emails', 'take_weekly_emails', 'daily_upkeep']) {
+    refused(await reader.db.rpc(name));
+    refused(await guest.rpc(name));
+  }
+  const first = await server.rpc('take_match_emails');
+  assert.ifError(first.error);
+  assert.deepEqual(first.data.map((m: { name: string }) => m.name), ['Reader']);
+  assert.equal(first.data[0].items[0].title, 'Red accordion lessons');
+  assert.equal((await server.rpc('take_match_emails')).data.length, 0);
+  assert.equal((await server.rpc('take_weekly_emails')).data.length, 0, 'nothing on offer, so nothing to report');
+  await post(reader);
+  assert.equal((await server.rpc('take_weekly_emails')).data[0].report.listings.length, 1);
+  assert.equal((await server.rpc('take_weekly_emails')).data.length, 0);
+  assert.ifError((await server.rpc('daily_upkeep')).error);
+});
+
+test('a menu is open to everyone only while it is switched on, and only its owner changes it', async () => {
+  const cook = await join('Cook');
+  refused(await cook.db.from('menu_items').insert({ name: 'Soup', price: 500 }).select('id'));
+  assert.ifError((await cook.db.from('menus').insert({ title: 'Cook’s place', currency: 'GHS' })).error);
+  const { data } = await cook.db.from('menu_items').insert({ name: 'Soup', price: 500 }).select('id').single();
+  const seen = async () => (await guest.from('menu_items').select('id').eq('owner_id', cook.id)).data?.length;
+  assert.equal(await seen(), 1);
+  refused(await buyer.db.from('menu_items').update({ price: 1 }).eq('id', data!.id).select('id'));
+  refused(await buyer.db.from('menu_items').insert({ name: 'Fake', price: 1, owner_id: cook.id }).select('id'));
+  refused(await buyer.db.from('menus').update({ title: 'Mine now' }).eq('owner_id', cook.id).select('owner_id'));
+  await cook.db.from('menus').update({ is_open: false }).eq('owner_id', cook.id);
+  assert.equal(await seen(), 0);
+  assert.equal((await cook.db.from('menu_items').select('id').eq('owner_id', cook.id)).data?.length, 1);
+  await cook.db.from('menus').update({ is_open: true }).eq('owner_id', cook.id);
+  await team.db.rpc('team_action', { action: 'close_account', target: cook.id, yes: true });
+  assert.equal(await seen(), 0);
 });

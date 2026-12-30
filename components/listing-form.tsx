@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { saveListing } from '@/app/actions';
-import { CONDITIONS, UNITS, hasCondition, isCategory } from '@/lib/catalog';
+import { CATEGORIES, CONDITIONS, canBeRemote, UNITS, hasCondition, isCategory } from '@/lib/catalog';
 import type { Listing } from '@/lib/types';
-import { AreaSelect, CategorySelect } from './fields';
+import { CategorySelect } from './fields';
 import { ActionForm, Submit } from './form';
+import { PlaceAndPrice } from './place';
 import { PhotoPicker } from './photo-picker';
 
-export function ListingForm({ userId, listing }: { userId: string | null; listing?: Listing }) {
+export function ListingForm({ userId, listing, home: from }: { userId: string | null; listing?: Listing; home?: { country: string | null; city: string; area: string } }) {
   const [category, setCategory] = useState(listing?.category ?? '');
   const home = category === 'homes_rent' || category === 'homes_sale' || category === 'roommates';
   return (
@@ -20,18 +21,17 @@ export function ListingForm({ userId, listing }: { userId: string | null; listin
         <span className="hint">Say exactly what it is, like “Three-bedroom flat with a fitted kitchen”.</span>
         <input name="title" required minLength={5} maxLength={90} defaultValue={listing?.title} />
       </label>
-      <div className="pair">
-        <label className="field">
-          <span className="label">Price in naira</span>
-          <input name="price" inputMode="numeric" placeholder="Leave empty for “Ask for the price”" defaultValue={listing?.price ?? ''} />
-        </label>
+      <PlaceAndPrice value={listing ?? from} price={listing?.price} label="Price" hint="Empty: ask for the price" unit={(
         <label className="field">
           <span className="label">The price is</span>
-          <select name="price_unit" defaultValue={listing?.price_unit ?? 'total'}>
+          <select key={category} name="price_unit" defaultValue={listing?.price_unit ?? (isCategory(category) ? CATEGORIES[category].unit : 'total')}>
             {Object.entries(UNITS).map(([key, unit]) => <option key={key} value={key}>{unit.name}</option>)}
           </select>
         </label>
-      </div>
+      )} />
+      {canBeRemote(category) && (
+        <label className="tick"><input type="checkbox" name="remote" defaultChecked={listing?.remote} /> <span>I can do this online for people anywhere. It will show to buyers in every country.</span></label>
+      )}
       {home && (
         <div className="pair">
           <label className="field"><span className="label">Bedrooms</span><input name="beds" inputMode="numeric" maxLength={2} defaultValue={listing?.beds ?? ''} /></label>
@@ -48,7 +48,6 @@ export function ListingForm({ userId, listing }: { userId: string | null; listin
           </select>
         </label>
       )}
-      <label className="field"><span className="label">Area</span><AreaSelect value={listing?.area} /></label>
       <label className="field">
         <span className="label">Description</span>
         <span className="hint">Include any extra fees. Clear listings get better messages.</span>

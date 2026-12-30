@@ -4,7 +4,8 @@ import { notFound, redirect } from 'next/navigation';
 import { PersonName } from '@/components/person';
 import { CloseAccount, TeamButton } from '@/components/tools';
 import { REPORT_REASONS, timeAgo } from '@/lib/catalog';
-import { openCheckRequests, openReports, teamAccess } from '@/lib/data';
+import { Health } from '@/components/health';
+import { marketHealth, openCheckRequests, openReports, teamAccess } from '@/lib/data';
 
 export const metadata: Metadata = { title: 'Portal team' };
 
@@ -12,7 +13,7 @@ export default async function Team() {
   const access = await teamAccess();
   if (access === 'no') notFound();
   if (access === 'needs_code') redirect('/account/security');
-  const [reports, checks] = await Promise.all([openReports(), openCheckRequests()]);
+  const [reports, checks, health] = await Promise.all([openReports(), openCheckRequests(), marketHealth()]);
   return (
     <div className="wrap page">
       <h1>Portal team</h1>
@@ -60,6 +61,7 @@ export default async function Team() {
           </ul>
         ) : <p className="empty">Nobody is waiting.</p>}
       </section>
+      <Health numbers={health} />
     </div>
   );
 }

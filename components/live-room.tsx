@@ -120,7 +120,7 @@ export function LiveRoomView({ room, follows }: { room: LiveRoom; follows: boole
           {pinned && (
             <Link className="reel-listing" href={`/listing/${pinned.id}`}>
               {pinned.photos[0] ? <img src={photoUrl(pinned.photos[0])} alt="" /> : <span className={`art-${pinned.category}`}><KindIcon category={pinned.category} size={24} /></span>}
-              <span><strong>{priceText(pinned.price, pinned.price_unit)}</strong>{pinned.title}</span><Icon name="right" size={18} />
+              <span><strong>{priceText(pinned.price, pinned.price_unit, pinned.currency)}</strong>{pinned.title}</span><Icon name="right" size={18} />
             </Link>
           )}
           <ul className="room-asks">{room.asks.map((ask) => <li key={ask}><button type="button" onClick={() => send(ask)}>{ask}</button></li>)}</ul>
@@ -134,7 +134,7 @@ export function LiveRoomView({ room, follows }: { room: LiveRoom; follows: boole
                     {room.listings.map((l) => (
                       <li key={l.id}>
                         {l.photos[0] && <img className="thumb" src={photoUrl(l.photos[0])} alt="" />}
-                        <div><Link href={`/listing/${l.id}`}>{l.title}</Link><p className="quiet">{priceText(l.price, l.price_unit)}, {l.area}</p></div>
+                        <div><Link href={`/listing/${l.id}`}>{l.title}</Link><p className="quiet">{priceText(l.price, l.price_unit, l.currency)}, {l.city}</p></div>
                       </li>
                     ))}
                   </ul>

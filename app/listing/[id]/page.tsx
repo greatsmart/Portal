@@ -11,17 +11,19 @@ import { Avatar, PersonName } from '@/components/person';
 import { PostActions } from '@/components/post-card';
 import { Art, ListingGrid } from '@/components/posts';
 import { SplitRent } from '@/components/split';
+import { Visit } from '@/components/visit';
 import { FollowButton } from '@/components/reactions';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, canSplit, count, factsText, priceText, timeAgo } from '@/lib/catalog';
+import { CATEGORIES, canSplit, count, factsText, priceText, plural, replyText, timeAgo } from '@/lib/catalog';
 import { findListings, getComments, getListing, getPost, getRating, isTeam, relationTo } from '@/lib/data';
+import { placeText } from '@/lib/places';
 import { photoUrl } from '@/lib/supabase/config';
 import { myId } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: PageProps<'/listing/[id]'>): Promise<Metadata> {
   const listing = await getListing((await params).id);
   if (!listing) return {};
-  const description = `${priceText(listing.price, listing.price_unit)}, ${listing.area}. ${listing.description}`.slice(0, 180);
+  const description = `${priceText(listing.price, listing.price_unit, listing.currency)}, ${placeText(listing)}. ${listing.description}`.slice(0, 180);
   return {
     title: listing.title, description,
     openGraph: { title: listing.title, description, images: listing.photos[0] ? [photoUrl(listing.photos[0])] : undefined },
@@ -34,7 +36,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
   const postId = listing.post?.id ?? '';
   const [mine, rating, team, post, comments, relation, similar] = await Promise.all([
     myId(), getRating(listing.seller_id), isTeam(), getPost(postId), getComments(postId), relationTo(listing.seller_id),
-    findListings({ categories: [listing.category] }, 5),
+    findListings({ categories: [listing.category], country: listing.country }, 5),
   ]);
   const others = similar.items.filter((l) => l.id !== listing.id).slice(0, 4);
   const facts = factsText(listing);
@@ -45,6 +47,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
 
   return (
     <div className="wrap page">
+    <Visit seller={listing.seller_id} listing={listing.id} />
     <div className="two">
       <article>
         <div className="hero-photo">
@@ -55,13 +58,13 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
             <a className="act" href="#comments"><Icon name="comment" />{post.comments > 0 ? count(post.comments) : 'Comment'}</a>
           </PostActions>
         )}
-        <p className="quiet"><Link href={`/browse?category=${listing.category}`}>{info.name}</Link> in {listing.area}, posted {timeAgo(listing.created_at)}</p>
+        <p className="quiet"><Link href={`/browse?category=${listing.category}`}>{info.name}</Link> in {placeText(listing)}, posted {timeAgo(listing.created_at)}</p>
         <h1>{listing.title}</h1>
-        <p className="price price-large">{priceText(listing.price, listing.price_unit)}</p>
+        <p className="price price-large">{priceText(listing.price, listing.price_unit, listing.currency)}</p>
         {facts.length > 0 && (
           <ul className="facts">{facts.map((fact) => <li key={fact}><Icon name={factIcon(fact)} />{fact}</li>)}</ul>
         )}
-        {canSplit(listing) && listing.status === 'active' && <SplitRent price={listing.price!} unit={listing.price_unit} />}
+        {canSplit(listing) && listing.status === 'active' && <SplitRent price={listing.price!} unit={listing.price_unit} currency={listing.currency} />}
         {listing.status === 'taken' && <p className="notice notice-bad">This one has been taken.</p>}
         {listing.status === 'hidden' && <p className="notice notice-bad">Portal has hidden this listing while we look into a report.</p>}
         {listing.papers_checked && (
@@ -83,7 +86,8 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
           <h2><Link href={`/u/${seller.handle}`}><PersonName person={seller} /></Link></h2>
           {!own && <FollowButton person={seller} follows={relation.follows} />}
         </div>
-        <p className="quiet">{rating ? `${rating.average.toFixed(1)} out of 5 from ${rating.total} review${rating.total === 1 ? '' : 's'}` : 'No reviews yet'}</p>
+        <p className="quiet">{rating ? `${rating.average.toFixed(1)} out of 5 from ${rating.total} review${rating.total === 1 ? '' : 's'}` : 'No reviews yet'}{seller.deals_done > 0 && `, ${plural(seller.deals_done, 'finished deal')}`}</p>
+        {replyText(seller.reply_minutes) && <p className="quiet">{replyText(seller.reply_minutes)}</p>}
         {own ? (
           <div className="stack">
             {listing.status !== 'hidden' && (

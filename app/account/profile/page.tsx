@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { askForCheck, deleteAccount, saveProfile } from '@/app/actions';
-import { AreaSelect } from '@/components/fields';
+import { PlaceFields } from '@/components/place';
 import { ActionForm, Submit } from '@/components/form';
 import { PhotoPicker } from '@/components/photo-picker';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/catalog';
@@ -28,9 +28,9 @@ export default async function EditProfile() {
             <label key={key} className="tick"><input type="checkbox" name="trades" value={key} defaultChecked={person.trades.includes(key)} /> <span>{CATEGORIES[key].name}</span></label>
           ))}
         </fieldset>
-        <label className="field"><span className="label">Area</span><AreaSelect any="Not set" value={person.area} /></label>
+        <PlaceFields value={person} any="Not set" />
         <label className="field"><span className="label">About you</span><textarea name="about" rows={5} maxLength={600} defaultValue={person.about} /></label>
-        <label className="field"><span className="label">Phone number</span><span className="hint">Optional. Only signed-in members can open it, one at a time, to call you or write on WhatsApp.</span><input name="phone" type="tel" autoComplete="tel" defaultValue={account?.phone ?? ''} /></label>
+        <label className="field"><span className="label">Phone number</span><span className="hint">Optional. Write it as you would at home if you chose your country, or start with + and the country code. Only signed-in members can open it, one at a time, to call you or write on WhatsApp.</span><input name="phone" type="tel" autoComplete="tel" defaultValue={account?.phone ?? ''} /></label>
         <Submit>Save profile</Submit>
       </ActionForm>
       <section className="section">
@@ -50,7 +50,7 @@ export default async function EditProfile() {
         <details>
           <summary>Delete my account</summary>
           <ActionForm action={deleteAccount} className="stack">
-            <p>This deletes your profile, posts, listings, photos, requests, comments, reviews and all your conversations. It can’t be undone.</p>
+            <p>This deletes your profile, posts, listings, photos, requests, comments, reviews, deals, menu and all your conversations. The people you dealt with lose those deal records too. It can’t be undone.</p>
             <label className="field"><span className="label">Your password</span><input name="password" type="password" autoComplete="current-password" required /></label>
             <label className="field"><span className="label">Type “delete” to confirm</span><input name="confirm" autoComplete="off" required /></label>
             <Submit className="button button-stop">Delete my account</Submit>

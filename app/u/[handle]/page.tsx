@@ -11,8 +11,10 @@ import { ListingGrid } from '@/components/posts';
 import { FollowButton, Followers, ShareButton } from '@/components/reactions';
 import { Sheet } from '@/components/sheet';
 import { CloseAccount, MessageBox, ReportBox, TeamButton } from '@/components/tools';
-import { CATEGORIES, timeAgo } from '@/lib/catalog';
-import { getFeed, getProfile, getRating, getReviews, isTeam, listingsBy, relationTo } from '@/lib/data';
+import { Visit } from '@/components/visit';
+import { CATEGORIES, replyText, timeAgo } from '@/lib/catalog';
+import { getFeed, getMenu, getProfile, getRating, getReviews, isTeam, listingsBy, relationTo } from '@/lib/data';
+import { placeOf } from '@/lib/places';
 import { myId } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: PageProps<'/u/[handle]'>): Promise<Metadata> {
@@ -27,12 +29,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
   if (!person) notFound();
   const raw = (await searchParams).tab;
   const tab = raw === 'listings' || raw === 'reviews' ? raw : 'posts';
-  const [mine, feed, listings, reviews, rating, relation, team] = await Promise.all([
-    myId(), getFeed({ author: person.id }), listingsBy(person.id), getReviews(person.id), getRating(person.id), relationTo(person.id), isTeam(),
+  const [mine, feed, listings, reviews, rating, relation, team, menu] = await Promise.all([
+    myId(), getFeed({ author: person.id }), listingsBy(person.id), getReviews(person.id), getRating(person.id), relationTo(person.id), isTeam(), getMenu(person.id),
   ]);
   const own = mine === person.id;
   return (
     <div className="profile">
+      <Visit seller={person.id} />
       <div className={`cover tone-${tone(person.id)}`} />
       <div className="wrap profile-wrap">
         <header className="profile-head">
@@ -51,6 +54,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
                 {person.has_phone && <PhoneButtons person={person.id} name={person.name} text="Hello, I found you on Portal." />}
               </>
             )}
+            {menu?.menu.is_open && menu.items.length > 0 && <Link className="button button-quiet" href={`/m/${person.handle}`}>See the menu</Link>}
             <ShareButton path={`/u/${person.handle}`} title={`${person.name} on Portal`} />
             {!own && (
               <Sheet className="round" title="More options" button={<><Icon name="more" /><span className="sr">More options</span></>}>
@@ -73,7 +77,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
           <p className="profile-facts">
             <span><Followers person={person} follows={relation.follows} total={person.followers} /></span>
             {rating && <span><strong>{rating.average.toFixed(1)}</strong> out of 5 from {rating.total} review{rating.total === 1 ? '' : 's'}</span>}
-            {person.area && <span><Icon name="pin" size={17} />{person.area}</span>}
+            {(person.city || person.country) && <span><Icon name="pin" size={17} />{[person.area, placeOf(person)].filter(Boolean).join(', ')}</span>}
+            {person.deals_done > 0 && <span><strong>{person.deals_done}</strong> finished {person.deals_done === 1 ? 'deal' : 'deals'}</span>}
+            {replyText(person.reply_minutes) && <span>{replyText(person.reply_minutes)}</span>}
           </p>
           {person.trades.length > 0 && <p className="tags">{person.trades.map((t) => <Link key={t} className="tag" href={`/browse?category=${t}`}>{CATEGORIES[t].name}</Link>)}</p>}
           {team && (
@@ -116,13 +122,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
                     <header>
                       <Avatar person={r.author} />
                       <div><PersonName person={r.author} /><p className="quiet">{timeAgo(r.created_at)}</p></div>
-                      <strong>{r.rating} out of 5</strong>
+                      <strong>{r.rating} out of 5</strong><span className="checked"><Icon name="check" size={13} />Finished deal</span>
                     </header>
                     <p>{r.body}</p>
                   </li>
                 ))}
               </ul>
-            ) : <p className="empty">No reviews yet. People can review {own ? 'you' : person.name} after both sides have exchanged messages on Portal.</p>}
+            ) : <p className="empty">No reviews yet. People can review {own ? 'you' : person.name} once they have finished a deal on Portal together.</p>}
           </div>
         )}
       </div>

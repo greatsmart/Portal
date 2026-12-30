@@ -1,4 +1,5 @@
 import { AREAS, CAMPUSES, type Campus, type Category } from './catalog.ts';
+import { CITIES, cityKey, currencyOf } from './places.ts';
 import type { Search, Turn } from './navon-prompt.ts';
 
 // Navon without AI: matches plain words to Portal's own filters. It answers when the AI can't, for example without credit.
@@ -19,6 +20,9 @@ const THINGS: [RegExp, string][] = [
 ];
 
 function kinds(t: string): Category[] | undefined {
+  if (/\b(tutor\w*|lessons?|teacher|home ?work|coaching)\b/.test(t)) return ['tutors'];
+  if (/\b(barber\w*|salon|hair\w*|make ?up|nails|photo ?shoot|photographer)\b/.test(t)) return ['beauty'];
+  if (/\b(logo|flyer|graphic|web ?site|web design\w*|copy ?writ\w*|video edit\w*)\b/.test(t)) return ['online_services'];
   if (/\bmechanics?\b/.test(t) || (FIX.test(t) && CAR.test(t))) return ['car_repair'];
   if (COOL.test(t)) return ['ac_equipment'];
   if (FIX.test(t) && DEVICE.test(t)) return ['gadget_repair'];
@@ -39,9 +43,10 @@ function bedrooms(t: string): number | undefined {
   return (Number(found[1]) || NUMBERS.indexOf(found[1]) + 1) || undefined;
 }
 
+const SIGNS: [RegExp, string][] = [[/₦|\bnaira\b|\bn(?:gn)?\d/, 'NGN'], [/£|\bpounds?\b/, 'GBP'], [/€|\beuros?\b/, 'EUR'], [/gh₵|\bcedis?\b/, 'GHS'], [/\bksh\b|\bkes\b/, 'KES'], [/\bzar\b|\brands?\b/, 'ZAR'], [/\$|\bdollars?\b|\busd\b/, 'USD']];
 function amounts(t: string): { min?: number; max?: number } {
   const found: { value: number; before: string }[] = [];
-  for (const m of t.matchAll(/(₦|\bn(?:gn)?(?=\d))?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|mil|million|b|billion)?(?![\p{L}\d])/gu)) {
+  for (const m of t.matchAll(/(₦|£|€|\$|₵|\bksh|\bn(?:gn)?(?=\d))?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|mil|million|b|billion)?(?![\p{L}\d])/gu)) {
     const size = m[3] ? ({ k: 1e3, t: 1e3, m: 1e6, b: 1e9 })[m[3][0]]! : 1;
     const value = Math.round(Number(m[2].replace(/,/g, '')) * size);
     // A bare small number is a size or a count, such as 43 inches.
@@ -53,20 +58,28 @@ function amounts(t: string): { min?: number; max?: number } {
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/[-\s]+/g, ' ');
-function place(t: string): { area?: string; areas?: readonly string[] } {
+function place(t: string): Pick<Search, 'country' | 'city' | 'area' | 'areas'> {
+  const home = { country: 'NG', city: 'Port Harcourt' };
   const area = AREAS.find((a) => new RegExp(`\\b${plain(a)}\\b`).test(t));
-  if (area) return { area };
-  if (/\bgra\b/.test(t)) return { areas: ['New GRA', 'Old GRA'] };
+  if (area) return { ...home, area };
+  if (/\bgra\b/.test(t)) return { ...home, areas: ['New GRA', 'Old GRA'] };
   const campus = (Object.keys(CAMPUSES) as Campus[]).find((key) => new RegExp(`\\b${key}\\b`).test(t) || t.includes(plain(CAMPUSES[key].full)));
-  return campus ? { areas: CAMPUSES[campus].areas } : {};
+  if (campus) return { ...home, areas: CAMPUSES[campus].areas };
+  const words = ` ${cityKey(t)} `;
+  for (const [country, cities] of Object.entries(CITIES)) {
+    const city = cities.find((name) => words.includes(` ${cityKey(name)} `));
+    if (city) return { country, city };
+  }
+  return {};
 }
 
 function read(text: string): Partial<Search> {
   const t = plain(text);
   const categories = kinds(t);
+  const where = place(t);
   const thing = categories?.[0].endsWith('repair') ? undefined : THINGS.find(([pattern]) => pattern.test(t))?.[1];
   return Object.fromEntries(Object.entries({
-    categories, q: thing, beds: bedrooms(t), ...amounts(t), ...place(t), sort: /\b(cheap\w*|lowest)\b/.test(t) ? 'low' : undefined,
+    categories, q: thing, beds: bedrooms(t), ...amounts(t), currency: SIGNS.find(([sign]) => sign.test(t))?.[1] ?? currencyOf(where.country), ...where, sort: /\b(cheap\w*|lowest)\b/.test(t) ? 'low' : undefined,
   }).filter(([, value]) => value !== undefined));
 }
 
@@ -84,13 +97,13 @@ export function simpleAnswer(turns: Turn[]): { text: string; search: Search | nu
     const next = read(text);
     // A new kind of thing starts a new search.
     if (next.categories) search = {};
-    if (next.area || next.areas) search = { ...search, area: undefined, areas: undefined };
+    if (next.city) search = { ...search, area: undefined, areas: undefined };
     if (next.min !== undefined || next.max !== undefined) search = { ...search, min: undefined, max: undefined };
     search = { ...search, ...next };
   }
   const understood = Object.keys(read(mine.at(-1) ?? '')).length > 0;
   if (!understood) {
-    return { search: null, text: 'I’m in simple mode right now, so short requests work best. Tell me the thing, the area and your budget, like “a two-bedroom flat in Woji under 1.5 million”.' };
+    return { search: null, text: 'I’m in simple mode right now, so short requests work best. Tell me the thing, the city and your budget, like “a two-bedroom flat in Woji under 1.5 million”.' };
   }
   return { search: { ...search, sort: search.sort ?? 'new' }, text: 'I matched your words to Portal’s filters. If I picked the wrong thing below, say it another way.' };
 }

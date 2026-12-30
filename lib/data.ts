@@ -2,21 +2,22 @@ import 'server-only';
 import { cache } from 'react';
 import type { Category } from './catalog';
 import { isId, pieces } from './catalog';
+import { cityKey, currencyOf } from './places';
 import {
-  sampleAlerts, sampleComments, sampleConversations, sampleFollows, sampleListings, samplePeople, samplePosts, sampleRequests, sampleReviews,
+  sampleAlerts, sampleComments, sampleConversations, sampleDeals, sampleFollows, sampleListings, sampleMenu, sampleMenuItems, samplePeople, sampleReport, samplePosts, sampleRequests, sampleReviews, sampleSearches,
 } from './sample';
 import { isLive } from './supabase/config';
 import { db, myAccount, myId } from './supabase/server';
 import type {
-  Alert, BuyerRequest, Comment, FeedFilter, FeedPage, Listing, Person, Post, Profile, Rating, Review,
+  Alert, BuyerRequest, Comment, Deal, EmailChoices, FeedFilter, FeedPage, Health, Listing, Menu, MenuItem, Person, Post, Profile, Rating, Review, SavedSearch, SellerReport,
 } from './types';
 
 const PERSON = 'id, handle, name, is_checked, avatar';
-const PROFILE = `${PERSON}, about, area, has_phone, closed, trades, followers, created_at`;
-const LISTING_BRIEF = 'id, category, title, description, price, price_unit, area, photos, papers_checked, beds, baths, seats, condition';
+const PROFILE = `${PERSON}, about, area, country, city, has_phone, closed, trades, followers, created_at, deals_done, reply_minutes`;
+const LISTING_BRIEF = 'id, category, title, description, price, price_unit, currency, area, city, country, remote, photos, papers_checked, beds, baths, seats, condition';
 const LISTING = `${LISTING_BRIEF}, seller_id, status, created_at,
-  seller:profiles!listings_seller_id_fkey(${PERSON}, has_phone), post:posts!posts_listing_id_fkey(id)`;
-const REQUEST_BRIEF = 'id, category, title, details, budget, area';
+  seller:profiles!listings_seller_id_fkey(${PERSON}, has_phone, deals_done, reply_minutes, standing), post:posts!posts_listing_id_fkey(id)`;
+const REQUEST_BRIEF = 'id, category, title, details, budget, currency, area, city, country';
 const REQUEST = `${REQUEST_BRIEF}, buyer_id, status, created_at,
   buyer:profiles!requests_buyer_id_fkey(${PERSON}), post:posts!posts_request_id_fkey(id)`;
 const POST = `id, kind, body, photos, video, poster, takes, runs, status, likes, comments, created_at,
@@ -126,7 +127,7 @@ export async function getAlerts(): Promise<Alert[]> {
   if (!isLive) return sampleAlerts;
   return rows(await (await db()).from('alerts').select(`id, kind, seen, created_at,
     actor:profiles!alerts_actor_id_fkey(${PERSON}), comment:comments!alerts_comment_id_fkey(body),
-    post:posts!alerts_post_id_fkey(id, kind, body, listing:listings!posts_listing_id_fkey(id, title), request:requests!posts_request_id_fkey(id, title))`)
+    post:posts!alerts_post_id_fkey(id, kind, body, listing:listings!posts_listing_id_fkey(id, title), request:requests!posts_request_id_fkey(id, title)), deal:deals!alerts_deal_id_fkey(id, title, status)`)
     .order('id', { ascending: false }).limit(60));
 }
 export async function unseenAlerts(): Promise<number> {
@@ -140,33 +141,53 @@ export async function unseenAlerts(): Promise<number> {
 // Listings, requests and people ---------------------------------------------------------
 
 export type Filters = {
-  q?: string; categories?: Category[]; area?: string; areas?: readonly string[]; min?: number; max?: number; beds?: number;
-  sort?: 'new' | 'low' | 'high'; page?: number;
+  q?: string; categories?: Category[]; country?: string; city?: string; area?: string; areas?: readonly string[]; remote?: boolean;
+  /** Prices in different currencies can't be compared, so a price filter or order looks at one currency only. */
+  currency?: string; min?: number; max?: number; beds?: number; sort?: 'new' | 'low' | 'high' | 'best'; page?: number;
 };
+/** The one currency these filters compare prices in, or undefined when they don't look at prices. */
+export const priceCurrency = (f: Filters) =>
+  (f.min !== undefined || f.max !== undefined || f.sort === 'low' || f.sort === 'high' ? f.currency ?? currencyOf(f.country) ?? 'NGN' : undefined);
+
+/** Text inside a filter that joins several conditions. */
+const quoted = (text: string) => `"${text.replace(/["\\]/g, '')}"`;
 
 export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{ items: Listing[]; more: boolean }> {
   const from = ((f.page ?? 1) - 1) * size;
+  const currency = priceCurrency(f);
+  const city = f.city && cityKey(f.city);
   if (!isLive) {
     const words = (f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
     const found = sampleListings.filter((l) => {
-      const text = `${l.title} ${l.area} ${l.description}`.toLowerCase();
-      return (!f.categories || f.categories.includes(l.category)) && (!f.area || l.area === f.area) && (!f.areas || f.areas.includes(l.area))
+      const text = `${l.title} ${l.area} ${l.city} ${l.description}`.toLowerCase();
+      return (!f.categories || f.categories.includes(l.category)) && (!f.remote || l.remote)
+        && (l.remote || ((!f.country || l.country === f.country) && (!city || cityKey(l.city) === city) && (!f.area || l.area.toLowerCase() === f.area.toLowerCase())))
+        && (!f.areas || f.areas.includes(l.area)) && (!currency || l.currency === currency)
         && (f.min === undefined || (l.price ?? -1) >= f.min) && (f.max === undefined || (l.price ?? Infinity) <= f.max)
         && (!f.beds || (l.beds ?? 0) >= f.beds) && words.every((w) => text.includes(w));
     });
     if (f.sort === 'low') found.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     if (f.sort === 'high') found.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+    if (f.sort === 'best') found.sort((a, b) => b.seller.deals_done - a.seller.deals_done);
     return { items: found.slice(from, from + size), more: found.length > from + size };
   }
   let query = (await db()).from('listings').select(LISTING).eq('status', 'active');
   if (f.q) query = query.textSearch('search', f.q, { type: 'websearch', config: 'english' });
   if (f.categories) query = query.in('category', f.categories);
-  if (f.area) query = query.eq('area', f.area);
+  if (f.remote) query = query.eq('remote', true);
+  else if (f.country || city || f.area) {
+    // Online work is never too far away, so it shows wherever somebody looks.
+    const here = [f.country && `country.eq.${f.country}`, city && `city_key.eq.${quoted(city)}`, f.area && `area.ilike.${quoted(f.area.replace(/[\\%_*]/g, ''))}`];
+    query = query.or(`remote.is.true,and(${here.filter(Boolean).join(',')})`);
+  }
   if (f.areas) query = query.in('area', [...f.areas]);
+  if (currency) query = query.eq('currency', currency);
   if (f.min !== undefined) query = query.gte('price', f.min);
   if (f.max !== undefined) query = query.lte('price', f.max);
   if (f.beds) query = query.gte('beds', f.beds);
   if (f.sort === 'low' || f.sort === 'high') query = query.order('price', { ascending: f.sort === 'low', nullsFirst: false });
+  // The database can only sort by a seller field that LISTING also asks for.
+  if (f.sort === 'best') query = query.order('seller(standing)', { ascending: false });
   const items = rows<Listing[]>(await query.order('created_at', { ascending: false }).order('id').range(from, from + size));
   return { items: await withSaves(items.slice(0, size)), more: items.length > size };
 }
@@ -185,16 +206,17 @@ export async function listingsBy(sellerId: string, own = false): Promise<Listing
 }
 
 export async function findRequests(
-  f: { category?: Category; categories?: Category[]; areas?: readonly string[]; page?: number } = {}, size = PAGE_SIZE,
+  f: { category?: Category; categories?: Category[]; country?: string; areas?: readonly string[]; page?: number } = {}, size = PAGE_SIZE,
 ): Promise<{ items: BuyerRequest[]; more: boolean }> {
   const from = ((f.page ?? 1) - 1) * size;
   const wanted = f.category ? [f.category] : f.categories;
   if (!isLive) {
-    const found = sampleRequests.filter((r) => (!wanted || wanted.includes(r.category)) && (!f.areas || f.areas.includes(r.area)));
+    const found = sampleRequests.filter((r) => (!wanted || wanted.includes(r.category)) && (!f.country || r.country === f.country) && (!f.areas || f.areas.includes(r.area)));
     return { items: found.slice(from, from + size), more: found.length > from + size };
   }
   let query = (await db()).from('requests').select(REQUEST).eq('status', 'open');
   if (wanted) query = query.in('category', wanted);
+  if (f.country) query = query.eq('country', f.country);
   if (f.areas) query = query.in('area', [...f.areas]);
   const items = rows<BuyerRequest[]>(await query.order('created_at', { ascending: false }).order('id').range(from, from + size));
   return { items: items.slice(0, size), more: items.length > size };
@@ -320,6 +342,48 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
     .eq('conversation_id', conversationId).order('id', { ascending: false }).limit(200));
   return latest.reverse();
 }
+
+// Deals, searches, reports and menus ----------------------------------------------
+
+const DEAL = `id, proposed_by, title, amount, currency, terms, starts_at, status, created_at, agreed_at, done_at,
+  seller:profiles!deals_seller_id_fkey(${PERSON}), buyer:profiles!deals_buyer_id_fkey(${PERSON}), listing:listings!deals_listing_id_fkey(id, title)`;
+export async function myDeals(other?: string): Promise<Deal[]> {
+  const id = await myId();
+  if (!id) return [];
+  if (!isLive) return sampleDeals.filter((d) => !other || d.seller.id === other || d.buyer.id === other);
+  let query = (await db()).from('deals').select(DEAL);
+  if (other) query = query.or(`seller_id.eq.${other},buyer_id.eq.${other}`);
+  return rows(await query.order('created_at', { ascending: false }).limit(other ? 20 : 200));
+}
+export const getDeal = cache(async (id: string): Promise<Deal | null> => {
+  if (!isId(id) || !(await myId())) return null;
+  if (!isLive) return sampleDeals.find((d) => d.id === id) ?? null;
+  return rows(await (await db()).from('deals').select(DEAL).eq('id', id).maybeSingle());
+});
+
+export async function mySearches(): Promise<SavedSearch[]> {
+  if (!isLive) return sampleSearches;
+  if (!(await myId())) return [];
+  return rows(await (await db()).from('saved_searches')
+    .select('id, words, categories, country, city, area, currency, min_price, max_price, created_at').order('created_at', { ascending: false }));
+}
+export async function myEmailChoices(): Promise<EmailChoices> {
+  const none = { matches: false, weekly: false };
+  if (!isLive || !(await myId())) return none;
+  return rows<EmailChoices | null>(await (await db()).from('email_choices').select('matches, weekly').maybeSingle()) ?? none;
+}
+export async function myReport(): Promise<SellerReport> {
+  return isLive ? rows(await (await db()).rpc('my_report')) : sampleReport;
+}
+export const marketHealth = async (): Promise<Health> => rows(await (await db()).rpc('market_health'));
+
+export const getMenu = cache(async (owner: string): Promise<{ menu: Menu; items: MenuItem[] } | null> => {
+  if (!isLive) return owner === sampleMenu.owner_id ? { menu: sampleMenu, items: sampleMenuItems } : null;
+  const client = await db();
+  const menu = rows<Menu | null>(await client.from('menus').select('owner_id, title, note, currency, phone, is_open').eq('owner_id', owner).maybeSingle());
+  if (!menu) return null;
+  return { menu, items: rows(await client.from('menu_items').select('id, section, name, about, price, available').eq('owner_id', owner).order('created_at').limit(200)) };
+});
 
 // Team ------------------------------------------------------------------------
 

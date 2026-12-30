@@ -7,24 +7,32 @@ import { passwordProblem } from '../lib/password.ts';
 import { readSearch, readTurns, searchPath, searchText } from '../lib/navon-prompt.ts';
 import { simpleAnswer } from '../lib/navon-simple.ts';
 import { forgetPerson, saveExchange } from '../lib/navon-training.ts';
+import { COUNTRIES, cityKey, currencyOf, money, placeText } from '../lib/places.ts';
+import { tips } from '../lib/report.ts';
 import { riskIn } from '../lib/risk.ts';
 
 test('phone numbers become international', () => {
-  assert.equal(toPhone('0803 123 4567'), '+2348031234567');
-  assert.equal(toPhone('234 803 123 4567'), '+2348031234567');
+  assert.equal(toPhone('0803 123 4567', 'NG'), '+2348031234567');
+  assert.equal(toPhone('234 803 123 4567', 'NG'), '+2348031234567');
   assert.equal(toPhone('+44 7700 900123'), '+447700900123');
+  assert.equal(toPhone('+44 7700 900123', 'NG'), '+447700900123');
+  assert.equal(toPhone('024 412 3456', 'GH'), '+233244123456');
+  assert.equal(toPhone('(212) 555-0123', 'US'), '+12125550123');
+  assert.equal(toPhone('0803 123 4567'), null, 'a home number needs a country');
   assert.equal(toPhone('12345'), null);
   assert.equal(whatsappUrl('+2348031234567', 'Hi & bye'), 'https://wa.me/2348031234567?text=Hi%20%26%20bye');
 });
 test('amounts accept commas and the naira sign', () => {
   assert.equal(toAmount('₦2,500,000'), 2_500_000);
+  assert.equal(toAmount('KES 5 000'), 5000);
+  assert.equal(toAmount('$1,200'), 1200);
   assert.equal(toAmount(''), null);
   for (const bad of ['0', '-5', '1.5', 'abc', '999999999999999']) assert.ok(Number.isNaN(toAmount(bad)), bad);
 });
 test('prices read naturally', () => {
-  assert.equal(priceText(2_800_000, 'year'), '₦2,800,000 a year');
-  assert.equal(priceText(15_000, 'job'), 'From ₦15,000 a job');
-  assert.equal(priceText(null, 'total'), 'Ask for the price');
+  assert.equal(priceText(2_800_000, 'year', 'NGN'), '₦2,800,000 a year');
+  assert.equal(priceText(15_000, 'job', 'KES'), 'From KES 15,000 a job');
+  assert.equal(priceText(null, 'total', 'NGN'), 'Ask for the price');
 });
 test('sign-in only returns people to this site', () => {
   assert.equal(safePath('/listing/1?a=b'), '/listing/1?a=b');
@@ -93,6 +101,26 @@ test('weak and leaked passwords are refused', async (t) => {
   assert.equal(await passwordProblem('correct horse battery'), null);
 });
 
+test('cities match however they are typed, and every country is complete', () => {
+  assert.equal(cityKey(' Bogotá '), cityKey('BOGOTA'));
+  assert.equal(cityKey('Port-Harcourt'), 'port harcourt');
+  assert.ok(COUNTRIES.length > 190);
+  assert.equal(new Set(COUNTRIES.map((c) => c.code)).size, COUNTRIES.length);
+  assert.equal(currencyOf('KE'), 'KES');
+  assert.equal(money(5000, 'GHS'), 'GH₵5,000');
+  assert.equal(money(5000, 'AUD'), 'AUD 5,000', 'only one dollar gets the bare sign');
+  assert.equal(placeText({ area: 'Woji', city: 'Port Harcourt', country: 'NG' }), 'Woji, Port Harcourt, Nigeria');
+  assert.equal(placeText({ area: '', city: 'Accra', country: 'GH', remote: true }), 'Online, Accra, Ghana');
+});
+test('sellers get advice that fits their week', () => {
+  const week = { visitors: 30, writers: 0, numbers: 0, followers: 0, deals: 0 };
+  const one = { id: '1', title: 'Flat', price: 200, currency: 'USD', price_unit: 'month' as const, visitors: 20, writers: 0, usual_price: 100 };
+  const said = tips({ now: week, before: week, reply_minutes: 5000, usual_reply: null, listings: [one, { ...one, id: '2', title: 'Room', usual_price: null }] });
+  assert.equal(said.length, 3);
+  assert.match(said[1], /around \$100/);
+  assert.deepEqual(tips({ now: { ...week, writers: 4, deals: 2 }, before: week, reply_minutes: 20, usual_reply: null, listings: [{ ...one, price: 90, writers: 3 }] }), []);
+});
+
 test('Navon only accepts a sensible chat', () => {
   const you = (text: string) => ({ who: 'you', text }), navon = (text: string) => ({ who: 'navon', text });
   assert.deepEqual(readTurns([navon('Hi'), you(' A flat ')]), [you('A flat')]);
@@ -102,10 +130,10 @@ test('a search from Navon keeps only filters Portal knows', () => {
   const empty = { words: '', category: null, area: null, campus: null, min_price: null, max_price: null, beds: null, order: 'new' };
   const flat = readSearch({ ...empty, category: 'homes_rent', area: 'Woji', max_price: 1_500_000, beds: 2 })!;
   assert.deepEqual([flat.categories, flat.area, flat.max, flat.beds], [['homes_rent'], 'Woji', 1_500_000, 2]);
-  assert.equal(searchText(flat), 'Homes to rent · 2+ bedrooms · Woji · up to ₦1,500,000');
+  assert.equal(searchText(flat), 'Homes to rent · 2+ bedrooms · Woji, Port Harcourt, Nigeria · up to ₦1,500,000');
   assert.equal(searchPath(flat), undefined);
   assert.deepEqual(readSearch({ ...empty, campus: 'uniport' })!.areas, ['Choba', 'Alakahia', 'Aluu']);
-  assert.equal(searchPath(readSearch({ ...empty, words: 'iPhone "13" | -x', order: 'low' })!), '/browse?q=iPhone+13+x&sort=low');
+  assert.equal(searchPath(readSearch({ ...empty, words: 'iPhone "13" | -x', order: 'low' })!), '/browse?q=iPhone+13+x&country=any&sort=low');
   assert.equal(readSearch({ ...empty, category: 'weapons', area: 'Lagos', max_price: -5, beds: 1.5 }), null);
   assert.equal(readSearch(null), null);
 });
@@ -132,21 +160,23 @@ test('Navon still searches without AI', () => {
     return found && searchText(found);
   };
   const cases: [string, string | null][] = [
-    ['A two-bedroom flat in Woji under 1.5 million', 'Homes to rent · 2+ bedrooms · Woji · up to ₦1,500,000'],
-    ['A room near UNIPORT', 'Homes to rent or Roommates · Choba, Alakahia, Aluu'],
+    ['A two-bedroom flat in Woji under 1.5 million', 'Homes to rent · 2+ bedrooms · Woji, Port Harcourt, Nigeria · up to ₦1,500,000'],
+    ['A room near UNIPORT', 'Homes to rent or Roommates · Choba, Alakahia, Aluu, Port Harcourt, Nigeria'],
     ['Somebody to repair my phone screen', 'Gadget repairs'],
     ['used laptop under 400k', 'Gadgets and electronics · “laptop” · up to ₦400,000'],
     ['43 inch TV', 'Gadgets and electronics · “tv”'],
-    ['I need a plumber in trans amadi', 'Home repairs · Trans-Amadi'],
+    ['I need a plumber in trans amadi', 'Home repairs · Trans-Amadi, Port Harcourt, Nigeria'],
     ['car with driver between 50k and 100k', 'Car hire · from ₦50,000 · up to ₦100,000'],
     ['my AC is not cooling', 'AC and equipment'],
-    ['mechanic at Diobu', 'Car repairs · Diobu'],
+    ['mechanic at Diobu', 'Car repairs · Diobu, Port Harcourt, Nigeria'],
     ['I want to buy a duplex', 'Homes for sale · “duplex”'],
     ['land above ₦20,000,000', 'Land · from ₦20,000,000'],
-    ['roommate close to RSU', 'Roommates · Nkpolu, Diobu, Ada George'],
+    ['roommate close to RSU', 'Roommates · Nkpolu, Diobu, Ada George, Port Harcourt, Nigeria'],
+    ['maths tutor in Accra under 200', 'Tutors and lessons · Accra, Ghana'], ['a flat in Nairobi under 50k', 'Homes to rent · Nairobi, Kenya · up to KES 50,000'],
+    ['laptop under $300', 'Gadgets and electronics · “laptop” · up to $300'],
     ['hello', null], ['how do I sell my phone', null], ['the seller says I should pay now', null],
   ];
   for (const [said, expected] of cases) assert.equal(ask(said), expected, said);
-  assert.equal(ask('a flat in Woji under 2m', 'make it under 900k'), 'Homes to rent · Woji · up to ₦900,000');
+  assert.equal(ask('a flat in Woji under 2m', 'make it under 900k'), 'Homes to rent · Woji, Port Harcourt, Nigeria · up to ₦900,000');
   assert.equal(ask('a flat in Woji under 2m', 'a laptop'), 'Gadgets and electronics · “laptop”');
 });

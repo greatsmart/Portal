@@ -12,7 +12,7 @@ const asReel = (post: Post | null): post is Reel => Boolean(post?.video && post.
 export async function generateMetadata({ searchParams }: PageProps<'/reels'>): Promise<Metadata> {
   const { v } = await searchParams;
   const post = typeof v === 'string' ? await getPost(v) : null;
-  if (!asReel(post)) return { title: 'Reels', description: 'Swipe through homes, rooms, cars, gadgets and good work in Port Harcourt.' };
+  if (!asReel(post)) return { title: 'Reels', description: 'Swipe through homes, rooms, cars, gadgets and good work.' };
   const title = `${post.author.name} on Portal`;
   return { title, description: post.body.slice(0, 180) || undefined, openGraph: { title, description: post.body.slice(0, 180), images: [photoUrl(post.poster)] } };
 }

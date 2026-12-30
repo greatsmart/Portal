@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { CATEGORIES, factsText, naira, priceText, timeAgo, type Category } from '@/lib/catalog';
+import { CATEGORIES, factsText, priceText, timeAgo, type Category } from '@/lib/catalog';
+import { money, placeText } from '@/lib/places';
 import { photoUrl } from '@/lib/supabase/config';
 import type { BuyerRequest, Listing } from '@/lib/types';
 import { Icon, KindIcon, factIcon } from './icons';
@@ -22,9 +23,9 @@ export function ListingCard({ listing }: { listing: Listing }) {
         {listing.seller.is_checked && <Checked />}
       </div>
       <div className="card-body">
-        <p className="price">{priceText(listing.price, listing.price_unit)}</p>
+        <p className="price">{priceText(listing.price, listing.price_unit, listing.currency)}</p>
         <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
-        <p className="quiet place"><Icon name="pin" size={16} />{listing.area}</p>
+        <p className="quiet place"><Icon name="pin" size={16} />{placeText(listing)}</p>
         <div className="card-foot">
           {facts.length > 0 ? (
             facts.slice(0, 2).map((fact) => <span key={fact} className="fact"><Icon name={factIcon(fact)} size={17} />{fact}</span>)
@@ -48,9 +49,9 @@ export function RequestList({ items }: { items: BuyerRequest[] }) {
           <span className={`request-icon art-${r.category}`}><KindIcon category={r.category} size={26} /></span>
           <div>
             <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
-            <p className="quiet"><PersonName person={r.buyer} /> in {r.area}, {timeAgo(r.created_at)}</p>
+            <p className="quiet"><PersonName person={r.buyer} /> in {placeText(r)}, {timeAgo(r.created_at)}</p>
           </div>
-          <p className="price">{r.budget === null ? 'Budget open' : `Up to ${naira(r.budget)}`}</p>
+          <p className="price">{r.budget === null ? 'Budget open' : `Up to ${money(r.budget, r.currency)}`}</p>
           {r.status !== 'open' && <span className="tag tag-off">{r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</span>}
         </li>
       ))}

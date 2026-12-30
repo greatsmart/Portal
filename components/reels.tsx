@@ -141,7 +141,7 @@ function ReelView({ reel, on, near, follows }: { reel: Reel; on: boolean; near: 
           {tagged && (
             <Link className="reel-listing" href={`/listing/${tagged.id}`}>
               {tagged.photos[0] ? <img src={photoUrl(tagged.photos[0])} alt="" /> : <span className={`art-${tagged.category}`}><KindIcon category={tagged.category} size={24} /></span>}
-              <span><strong>{priceText(tagged.price, tagged.price_unit)}</strong>{tagged.title}</span>
+              <span><strong>{priceText(tagged.price, tagged.price_unit, tagged.currency)}</strong>{tagged.title}</span>
               <Icon name="right" size={18} />
             </Link>
           )}

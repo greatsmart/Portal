@@ -7,6 +7,17 @@ export default function Safety() {
     <div className="narrow page prose">
       <h1>Stay safe</h1>
       <p className="lead">On Portal you deal with the other person directly. These habits stop most scams.</p>
+      <h2>Write it down as a deal</h2>
+      <ul>
+        <li>When you agree on something, open your conversation and choose “Record a deal”. You both get the same record of the price, the date and what is included.</li>
+        <li>Confirm that it is finished only when you have what you paid for. After that you can review each other, and the review shows that the deal was real.</li>
+        <li>Someone who wants you to leave Portal and pay quickly, without a record, is a warning sign.</li>
+      </ul>
+      <h2>People in other countries</h2>
+      <ul>
+        <li>Never send money abroad for a home, car or gadget you haven’t seen.</li>
+        <li>For online lessons and services, start small and pay in stages.</li>
+      </ul>
       <h2>Homes and land</h2>
       <ul>
         <li>Visit the property yourself, or send someone you trust. Never pay to “hold” a place you haven’t seen.</li>

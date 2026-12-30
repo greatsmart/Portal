@@ -18,8 +18,9 @@ export const dynamic = 'force-dynamic';
 export default async function Home({ searchParams }: PageProps<'/'>) {
   const { left, feed } = await searchParams;
   const following = feed === 'following';
+  const mine = await me();
   const [person, start, latest, reels, requests, sellers] = await Promise.all([
-    me(), getFeed({ following }), getFeed({}, undefined, 30), getFeed({ reels: true }, undefined, 5), findRequests({}, 3), sellersToFollow(),
+    mine, getFeed({ following }), getFeed({}, undefined, 30), getFeed({ reels: true }, undefined, 5), findRequests({ country: mine?.country ?? undefined }, 3), sellersToFollow(),
   ]);
   const stories: Story[] = [];
   for (const post of latest.items) {
@@ -39,7 +40,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
           <div className="wrap hero-in">
             <div className="hero-words">
               <h1>Your next place is <em>one swipe</em> away</h1>
-              <p>Watch reels of homes, rooms, cars, gadgets and good work around Port Harcourt. Tag your people, vote, and message the owner directly.</p>
+              <p>Watch reels of homes, rooms, cars, gadgets and good work near you, and tutors and online services from anywhere. Message the owner directly.</p>
               <p className="hero-do">
                 <Link className="button button-lime" href="/reels"><Icon name="play" fill size={20} />Watch reels</Link>
                 <Link className="button button-ghost" href="/campus">Find a flatmate</Link>
@@ -55,7 +56,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
                 ))}
               </ul>
             )}
-            <HeroSearch />
+            <HeroSearch country={person?.country} city={person?.city} />
           </div>
         </section>
       )}
@@ -93,7 +94,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
 
         <aside className="rail" aria-label="More on Portal">
           <section className="earn">
-            <h2>In school? Start here</h2>
+            <h2>In school in Port Harcourt?</h2>
             <p>Rooms, lodges and flatmates near your campus.</p>
             <nav className="schools" aria-label="Schools">{(Object.keys(CAMPUSES) as Campus[]).map((key) => <Link key={key} href={`/campus?school=${key}`}>{CAMPUSES[key].name}</Link>)}</nav>
           </section>
@@ -111,6 +112,11 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
               </ul>
             </section>
           )}
+          <section className="box box-anywhere">
+            <h2>Works from anywhere</h2>
+            <p>Tutors and online services for people in any country.</p>
+            <p><Link href="/browse?remote=1">See who can help online</Link></p>
+          </section>
           <section className="box">
             <h2>Browse by kind</h2>
             <nav className="kinds" aria-label="Categories">

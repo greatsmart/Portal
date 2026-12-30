@@ -3,7 +3,10 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
-import { REPORT_REASONS, isCategory, isCondition, hasCondition, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
+import { REPORT_REASONS, canBeRemote, isCategory, isCondition, hasCondition, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
+import { cityKey, currencyOf, isCountry, isCurrency, toPlace } from '@/lib/places';
+import { siteUrl } from '@/lib/site';
+import { visitorCode } from '@/lib/visitor';
 import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
 import { db, myAccount, myId, signInDoor } from '@/lib/supabase/server';
 import { passwordProblem } from '@/lib/password';
@@ -20,15 +23,11 @@ const done = (message: string): FormState => ({ done: message, at: Date.now() })
 
 function explain(error: { code?: string; hint?: string | null; message: string }): FormState {
   if (error.hint === 'too_many') return fail('You have reached the limit for now. Try again later.');
+  if (error.hint === 'too_many_searches') return fail('You have saved 20 searches, which is the most. Delete one first.');
+  if (error.hint === 'too_many_items') return fail('Your menu has 200 items, which is the most. Delete one first.');
   if (error.code === '42501') return fail('You can’t do that. The post or person may no longer be available.');
   console.error('database error', error.code, error.message);
   return fail('That didn’t save. Check your connection and try again.');
-}
-
-/** Our own address, for links in emails. It never comes from the request, which a visitor could fake. */
-function siteUrl() {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return (process.env.NEXT_PUBLIC_SITE_URL || (host ? `https://${host}` : 'http://localhost:3000')).replace(/\/$/, '');
 }
 
 /** Checks the password of the person who is signed in, without starting a new sign-in for them. */
@@ -198,19 +197,20 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
   const handle = text(form, 'handle').toLowerCase().replace(/^@/, '');
   const about = text(form, 'about');
   const rawPhone = text(form, 'phone');
-  const phone = rawPhone ? toPhone(rawPhone) : null;
+  const country = isCountry(form.get('country')) ? String(form.get('country')) : null;
+  const phone = rawPhone ? toPhone(rawPhone, country) : null;
   if (name.length < 2 || name.length > 60) return fail('Enter your name or business name, up to 60 characters.');
   if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(handle)) {
     return fail('Your Portal address needs 3 to 30 letters, numbers or hyphens, and can’t start or end with a hyphen.');
   }
   if (about.length > 600) return fail('Keep the description under 600 characters.');
-  if (rawPhone && !phone) return fail('Enter the phone number like 0803 123 4567, or with a country code.');
+  if (rawPhone && !phone) return fail('Choose your country, or write the phone number with its country code, like +234 803 123 4567.');
   const trades = form.getAll('trades').filter(isCategory);
   const avatar = form.getAll('avatar').map(String).find((p) => p.startsWith(`${id}/`)) ?? null;
   const client = await db();
   const before = await client.from('profiles').select('avatar').eq('id', id).maybeSingle();
   const { error } = await client.from('profiles')
-    .update({ name, handle, about, area: text(form, 'area').slice(0, 60), phone, trades, avatar }).eq('id', id);
+    .update({ name, handle, about, country, city: toPlace(text(form, 'city')), area: toPlace(text(form, 'area')), phone, trades, avatar }).eq('id', id);
   if (error?.code === '23505') return fail('Someone already uses that Portal address. Try another.');
   if (error?.hint === 'reserved_name') return fail('That name or address isn’t allowed. Leave out “Portal”, tick marks and unusual letters.');
   if (error) return explain(error);
@@ -280,6 +280,17 @@ export async function showPhone(person: string): Promise<{ error?: string; phone
   return { phone: data };
 }
 
+/** Where something is and what its price is in. */
+function readPlace(form: FormData): { error: string } | { country: string; city: string; area: string; currency: string } {
+  const country = form.get('country');
+  const city = toPlace(text(form, 'city'));
+  const currency = form.get('currency') || (isCountry(country) ? currencyOf(country) : '');
+  if (!isCountry(country)) return { error: 'Choose the country.' };
+  if (cityKey(city).length < 2) return { error: 'Write the city or town.' };
+  if (!isCurrency(currency)) return { error: 'Choose the currency.' };
+  return { country, city, area: toPlace(text(form, 'area')), currency };
+}
+
 // Listings and requests -----------------------------------------------------------
 
 export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
@@ -287,13 +298,13 @@ export async function saveListing(_: FormState, form: FormData): Promise<FormSta
   const unit = form.get('price_unit');
   const title = text(form, 'title');
   const description = text(form, 'description');
-  const area = text(form, 'area');
+  const place = readPlace(form);
   const price = toAmount(text(form, 'price'));
   if (!isCategory(category)) return fail('Choose what kind of listing this is.');
   if (title.length < 5 || title.length > 90) return fail('Write a title of 5 to 90 characters.');
-  if (Number.isNaN(price)) return fail('Write the price as a whole number in naira, like 250,000.');
+  if (Number.isNaN(price)) return fail('Write the price as a whole number, like 250,000.');
   if (!isUnit(unit)) return fail('Choose what the price covers.');
-  if (area.length < 2 || area.length > 60) return fail('Choose the area.');
+  if ('error' in place) return fail(place.error);
   if (description.length < 20 || description.length > 3000) return fail('Describe it in 20 to 3,000 characters.');
   const facts = { beds: toCount(text(form, 'beds')), baths: toCount(text(form, 'baths')), seats: toCount(text(form, 'seats')) };
   const condition = hasCondition(category) && isCondition(form.get('condition')) ? form.get('condition') : null;
@@ -302,7 +313,7 @@ export async function saveListing(_: FormState, form: FormData): Promise<FormSta
   const me = await myId();
   if (!me) return SIGN_IN;
   const photos = form.getAll('photos').map(String).filter((p) => p.startsWith(`${me}/`)).slice(0, 8);
-  const values = { category, title, description, price, price_unit: unit, area, photos, condition, ...facts };
+  const values = { category, title, description, price, price_unit: unit, ...place, remote: form.get('remote') === 'on' && canBeRemote(category), photos, condition, ...facts };
   const client = await db();
   const id = text(form, 'id');
   let saved: string;
@@ -348,17 +359,17 @@ export async function saveRequest(_: FormState, form: FormData): Promise<FormSta
   const category = form.get('category');
   const title = text(form, 'title');
   const details = text(form, 'details');
-  const area = text(form, 'area');
+  const place = readPlace(form);
   const budget = toAmount(text(form, 'budget'));
   if (!isCategory(category)) return fail('Choose what you are looking for.');
   if (title.length < 5 || title.length > 90) return fail('Say what you need in 5 to 90 characters.');
-  if (Number.isNaN(budget)) return fail('Write the budget as a whole number in naira, like 250,000.');
-  if (area.length < 2 || area.length > 60) return fail('Choose the area.');
+  if (Number.isNaN(budget)) return fail('Write the budget as a whole number, like 250,000.');
+  if ('error' in place) return fail(place.error);
   if (details.length > 1500) return fail('Keep the details under 1,500 characters.');
   if (!isLive) return PREVIEW;
   if (!(await myId())) return SIGN_IN;
   const { data, error } = await (await db()).from('requests')
-    .insert({ category, title, details, budget, area }).select('id').single();
+    .insert({ category, title, details, budget, ...place }).select('id').single();
   if (error) return explain(error);
   revalidatePath('/', 'layout');
   redirect(`/requests/${data.id}`);
@@ -570,4 +581,143 @@ export async function teamAction(_: FormState, form: FormData): Promise<FormStat
   if (error) return explain(error);
   revalidatePath('/', 'layout');
   return done('Done.');
+}
+
+// Deals --------------------------------------------------------------------------------
+
+export async function proposeDeal(_: FormState, form: FormData): Promise<FormState> {
+  const title = text(form, 'title');
+  const amount = toAmount(text(form, 'amount'));
+  const currency = form.get('currency');
+  const terms = text(form, 'terms');
+  const when = text(form, 'starts_at');
+  if (title.length < 3 || title.length > 120) return fail('Say what the deal is for in 3 to 120 characters.');
+  if (amount === null || Number.isNaN(amount)) return fail('Write the agreed price as a whole number, like 250,000.');
+  if (!isCurrency(currency)) return fail('Choose the currency.');
+  if (terms.length > 1000) return fail('Keep the terms under 1,000 characters.');
+  if (when && !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(when)) return fail('Check the date and time.');
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const listing = text(form, 'listing');
+  const { data, error } = await (await db()).rpc('propose_deal', {
+    other: text(form, 'other'), i_sell: form.get('side') === 'sell', listing: isId(listing) ? listing : null,
+    title, amount, currency, terms, starts_at: when || null,
+  });
+  if (error?.code === '42501') return fail('You can record a deal once you have both written, and only for the seller’s own listing.');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  redirect(`/deals/${data}`);
+}
+
+export async function answerDeal(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { error } = await (await db()).rpc('answer_deal', { deal: text(form, 'deal'), answer: text(form, 'answer') });
+  if (error?.code === '42501') return fail('This deal has changed. Reload the page to see where it stands.');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Saved. We have told the other person.');
+}
+
+// Saved searches, emails and visits --------------------------------------------------------
+
+export async function saveSearch(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const country = isCountry(form.get('country')) ? String(form.get('country')) : null;
+  const min = toAmount(text(form, 'min')), max = toAmount(text(form, 'max'));
+  const currency = form.get('currency');
+  const values = {
+    words: text(form, 'q').slice(0, 100), categories: form.getAll('categories').filter(isCategory), country,
+    city: country ? toPlace(text(form, 'city')) : '', area: country ? toPlace(text(form, 'area')) : '',
+    min_price: Number.isNaN(min) ? null : min, max_price: Number.isNaN(max) ? null : max, currency: isCurrency(currency) ? currency : null,
+  };
+  if (!values.words && !values.categories.length && !values.country) return fail('Choose a kind, a country or a word first. Otherwise every new listing would alert you.');
+  const client = await db();
+  const { error } = await client.from('saved_searches').insert(values);
+  if (error?.code === '23505') return done('You have already saved this search.');
+  if (error) return explain(error);
+  revalidatePath('/account/searches');
+  return done('Saved. New matches will show under Activity.');
+}
+export async function deleteSearch(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const { error } = await (await db()).from('saved_searches').delete().eq('id', text(form, 'id'));
+  if (error) return explain(error);
+  revalidatePath('/account/searches');
+  return done('Search deleted.');
+}
+
+export async function setEmails(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const user_id = await myId();
+  if (!user_id) return SIGN_IN;
+  const kind = form.get('kind') === 'weekly' ? 'weekly' : 'matches';
+  const on = form.get('on') === '1';
+  const table = (await db()).from('email_choices');
+  const choice: { matches?: boolean; weekly?: boolean } = kind === 'weekly' ? { weekly: on } : { matches: on };
+  const { data, error } = await table.update(choice).eq('user_id', user_id).select('user_id');
+  const made = error || data.length ? { error } : await table.insert(choice);
+  if (made.error) return explain(made.error);
+  revalidatePath('/account', 'layout');
+  return done(on ? 'Emails are on.' : 'Emails are off.');
+}
+
+/** Counts one visit to a seller's page. Nothing that names the visitor is kept. */
+export async function noteVisit(seller: string, listing: string | null) {
+  if (!isLive || !isId(seller) || (listing !== null && !isId(listing))) return;
+  const visitor = await visitorCode();
+  if (visitor) await (await db()).rpc('note_visit', { seller, listing, visitor });
+}
+export async function checkIn() {
+  if (isLive && (await myId())) await (await db()).rpc('check_in');
+}
+
+// Menus ---------------------------------------------------------------------------------------
+
+export async function saveMenu(_: FormState, form: FormData): Promise<FormState> {
+  const title = text(form, 'title');
+  const note = text(form, 'note');
+  const currency = form.get('currency');
+  const rawPhone = text(form, 'phone');
+  const country = form.get('country');
+  const phone = rawPhone ? toPhone(rawPhone, isCountry(country) ? country : null) : null;
+  if (title.length < 2 || title.length > 60) return fail('Write the name of your place in 2 to 60 characters.');
+  if (note.length > 200) return fail('Keep the note under 200 characters.');
+  if (!isCurrency(currency)) return fail('Choose the currency.');
+  if (rawPhone && !phone) return fail('Write the WhatsApp number with its country code, like +234 803 123 4567.');
+  if (!isLive) return PREVIEW;
+  const owner = await myId();
+  if (!owner) return SIGN_IN;
+  const values = { title, note, currency, phone, is_open: form.get('is_open') === 'on' };
+  const table = (await db()).from('menus');
+  const { data, error } = await table.update(values).eq('owner_id', owner).select('owner_id');
+  const made = error || data.length ? { error } : await table.insert(values);
+  if (made.error) return explain(made.error);
+  revalidatePath('/account/menu');
+  return done('Menu saved.');
+}
+export async function addMenuItem(_: FormState, form: FormData): Promise<FormState> {
+  const name = text(form, 'name');
+  const price = toAmount(text(form, 'price'));
+  if (name.length < 2 || name.length > 80) return fail('Write the item’s name in 2 to 80 characters.');
+  if (price === null || Number.isNaN(price)) return fail('Write the price as a whole number, like 2,500.');
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { error } = await (await db()).from('menu_items')
+    .insert({ name, price, section: text(form, 'section').slice(0, 40), about: text(form, 'about').slice(0, 200) });
+  if (error?.code === '23503') return fail('Save the menu’s name first, then add items.');
+  if (error) return explain(error);
+  revalidatePath('/account/menu');
+  return done('Added.');
+}
+export async function changeMenuItem(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const table = (await db()).from('menu_items');
+  const id = text(form, 'id');
+  const { error } = form.get('do') === 'delete' ? await table.delete().eq('id', id) : await table.update({ available: form.get('do') === 'show' }).eq('id', id);
+  if (error) return explain(error);
+  revalidatePath('/account/menu');
+  return {};
 }

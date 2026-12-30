@@ -12,7 +12,7 @@ export default async function Sell() {
       <PostTabs now="sell" />
       <h1>Post a listing</h1>
       <p className="lead">Posting is free. Buyers message you directly.</p>
-      <ListingForm userId={person.id} />
+      <ListingForm userId={person.id} home={person} />
     </div>
   );
 }

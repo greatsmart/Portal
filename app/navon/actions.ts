@@ -2,7 +2,8 @@
 
 import { after } from 'next/server';
 import { CATEGORIES, factsText, priceText, type Category } from '@/lib/catalog';
-import { findListings } from '@/lib/data';
+import { findListings, me as myProfile } from '@/lib/data';
+import { currencyOf, placeText } from '@/lib/places';
 import { answer, navonOn, takeQuestion } from '@/lib/navon';
 import { readTurns, searchPath, searchText } from '@/lib/navon-prompt';
 import { saveExchange } from '@/lib/navon-training';
@@ -30,19 +31,21 @@ export async function askNavon(raw: unknown, keep: boolean): Promise<Said> {
     const { text, search, model } = await answer(turns);
     if (keep === true && model) after(() => saveExchange(me, turns.at(-1)!.text, text, model));
     if (!search) return { text };
-    let shown = search;
+    // Someone who gives only a number means the money they use at home.
+    const asked = { ...search, currency: search.currency ?? currencyOf(search.country ?? (await myProfile())?.country) ?? 'NGN' };
+    let shown = asked;
     let result = await findListings(shown, 4);
     // Sellers word their titles differently, so try once without the words.
-    if (!result.items.length && search.q && (search.categories || search.area || search.areas)) {
-      shown = { ...search, q: undefined };
+    if (!result.items.length && search.q && (search.categories || search.country)) {
+      shown = { ...asked, q: undefined };
       result = await findListings(shown, 4);
     }
     return {
-      text, looked: searchText(shown), close: shown !== search && result.items.length > 0,
+      text, looked: searchText(shown), close: shown !== asked && result.items.length > 0,
       more: result.more ? searchPath(shown) : undefined,
       found: result.items.map((l) => ({
-        id: l.id, title: l.title, price: priceText(l.price, l.price_unit), category: l.category,
-        about: [CATEGORIES[l.category].tag, l.area, ...factsText(l).slice(0, 2)].join(', '), photo: l.photos[0] ? photoUrl(l.photos[0]) : null,
+        id: l.id, title: l.title, price: priceText(l.price, l.price_unit, l.currency), category: l.category,
+        about: [CATEGORIES[l.category].tag, placeText(l), ...factsText(l).slice(0, 2)].join(', '), photo: l.photos[0] ? photoUrl(l.photos[0]) : null,
       })),
     };
   } catch (error) {

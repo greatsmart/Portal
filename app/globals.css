@@ -123,6 +123,9 @@ summary { cursor: pointer; }
 .art-ac_equipment { background: linear-gradient(140deg, #0c8392, #0b3d5c); }
 .art-gadgets { background: linear-gradient(140deg, #3f4fd6, #1b2170); }
 .art-gadget_repair { background: linear-gradient(140deg, #0b7f8f, #07404a); }
+.art-tutors { background: linear-gradient(140deg, #1c7a4d, #0b3a3a); }
+.art-online_services { background: linear-gradient(140deg, #5a45d6, #15245c); }
+.art-beauty { background: linear-gradient(140deg, #b8417b, #571b4a); }
 .art-car_repair { background: linear-gradient(140deg, #8f2f63, #3f1539); }
 
 /* Home: the opening */
@@ -153,7 +156,9 @@ summary { cursor: pointer; }
 .finder-fields label:last-of-type { border: 0; }
 .finder-fields label span { display: block; font-size: 0.82rem; color: var(--quiet); padding-left: 0.25rem; }
 .finder-fields select { min-height: 1.9rem; padding: 0; border: 0; background: none; font-weight: 600; text-overflow: ellipsis; }
-.finder-fields .button { border-radius: 14px; }
+.finder-fields .button { border-radius: 14px; padding-inline: 1rem; }
+.finder-fields label input[name] { min-height: 1.9rem; padding: 0 0 0 0.25rem; border: 0; background: none; font-weight: 600; }
+.finder-fields input::placeholder { font-weight: 400; }
 /* Home: the feed */
 .home { display: grid; grid-template-columns: minmax(0, 40rem) minmax(0, 25rem); justify-content: space-between; gap: 2.5rem; padding-block: 1.75rem 4rem; }
 .home-main { min-width: 0; }
@@ -642,6 +647,65 @@ textarea { resize: vertical; }
 .credits li { display: flex; align-items: center; gap: 0.9rem; }
 .credits img { flex: none; width: 6rem; height: 4.5rem; object-fit: cover; border-radius: 10px; }
 
+/* Deals, reports, menus and saved searches */
+.pair-price { grid-template-columns: 1.3fr 1fr 1fr; }
+.where { display: flex; align-items: end; gap: 0.75rem; max-width: 26rem; margin-block: 1rem 1.25rem; }
+.where .field { flex: 1; }
+.results-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.results-bar .button { flex: none; margin-left: auto; }
+.empty .empty-do, .empty-do { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin: 1rem 0 0; }
+.deal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-block: 1rem; }
+.deal-bar p { flex: 1 1 14rem; }
+.deal-end { flex: none; display: grid; justify-items: end; gap: 0.25rem; }
+.deal-proposed { background: #fff0cf; color: #6b4500; }
+.deal-done { background: var(--teal-pale); color: var(--teal); }
+.deal-declined, .deal-cancelled { background: var(--line); color: var(--ink); }
+.deal-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.receipt { display: grid; gap: 0.9rem; margin-block: 1rem 1.5rem; padding: 1.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
+.receipt header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.receipt .price-large { margin: 0; }
+.receipt dl { display: grid; margin: 0; }
+.receipt dl > div { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; padding-block: 0.6rem; border-top: 1px solid var(--line); }
+.receipt dt { color: var(--quiet); }
+.receipt dd { margin: 0; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
+.tiles li { display: grid; align-content: start; gap: 0.15rem; padding: 1.1rem; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.tiles strong { font: 800 1.7rem/1.15 var(--display); font-variant-numeric: lining-nums; }
+.tiles span { font-weight: 600; }
+.tiles small { color: var(--quiet); font-size: 0.88rem; }
+.tips { display: grid; gap: 0.6rem; }
+.tips li { padding: 0.9rem 1.1rem; border-radius: 14px; background: var(--blue-pale); }
+.email-switch { display: grid; justify-items: start; gap: 0.6rem; }
+.table-wrap { margin-top: 1.5rem; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--paper); }
+caption { padding-bottom: 0.6rem; text-align: left; color: var(--quiet); }
+th, td { padding: 0.6rem 0.8rem; border: 1px solid var(--line); text-align: left; font-variant-numeric: lining-nums tabular-nums; }
+.makers { margin-top: 1.5rem; }
+.menu-edit { margin-top: 1.25rem; }
+.qr-card { display: grid; justify-items: center; gap: 0.5rem; padding: 2rem 1.25rem; background: #fff; border: 1px solid var(--line); border-radius: 18px; text-align: center; }
+.qr-name { font: 800 1.6rem/1.15 var(--display); }
+.qr-card .quiet { overflow-wrap: anywhere; }
+.menu > * + * { margin-top: 1rem; }
+.menu-section h2 { margin-block: 1.5rem 0.5rem; }
+.menu-section li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.9rem; border-bottom: 1px solid var(--line); }
+.menu-section h3 { font-size: 1.05rem; }
+.menu-section .price { font-size: 1rem; }
+.menu-section [data-off] > div { opacity: 0.6; }
+.menu-count { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+.menu-count .round { background: var(--blue); color: #fff; font-size: 1.4rem; line-height: 1; }
+.menu-order { position: sticky; bottom: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.8rem 0.7rem 1.3rem; border-radius: 2rem; background: var(--navy); color: #fff; }
+@media (max-width: 47rem) {
+  .menu-order { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  .pair-price { grid-template-columns: 1fr 1fr; }
+  .pair-price > :first-child { grid-column: 1 / -1; }
+  .results-bar { flex-wrap: wrap; }
+}
+@media print {
+  .top, .foot, .tabbar, .preview-bar, .toast, .skip, .loader, .no-print { display: none !important; }
+  body { background: #fff; padding: 0; }
+  .receipt, .qr-card { border: 0; }
+}
+
 .foot { background: var(--navy); color: #c4cedb; }
 .foot .wrap { display: grid; gap: 1rem; padding-block: 2.25rem; }
 .foot nav a { color: #fff; }
@@ -652,6 +716,7 @@ textarea { resize: vertical; }
   /* There is room for the filters, so they stay open. */
   .filters-box::details-content { content-visibility: visible; block-size: auto; }
   .filters-box summary { list-style: none; pointer-events: none; }
+  .filters .pair { grid-template-columns: 1fr; }
 }
 @media (max-width: 66rem) {
   .hero-in { grid-template-columns: minmax(0, 1fr); }

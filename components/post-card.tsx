@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { CATEGORIES, count, factsText, naira, postPath, priceText, timeAgo } from '@/lib/catalog';
+import { CATEGORIES, count, factsText, postPath, priceText, timeAgo } from '@/lib/catalog';
+import { money, placeText } from '@/lib/places';
 import type { ListingBrief, Post, RequestBrief } from '@/lib/types';
 import { Clip } from './clip';
 import { Comments } from './comments';
@@ -36,7 +37,7 @@ export function RequestBoard({ request, link = false }: { request: RequestBrief;
     <div className={`ask art-${request.category}`}>
       <p className="ask-kind"><KindIcon category={request.category} size={24} /> Looking for</p>
       <p className="ask-title">{link ? <Link href={`/requests/${request.id}`}>{request.title}</Link> : request.title}</p>
-      <p className="ask-facts"><span>{request.budget === null ? 'Budget open' : `Up to ${naira(request.budget)}`}</span><span><Icon name="pin" size={16} />{request.area}</span></p>
+      <p className="ask-facts"><span>{request.budget === null ? 'Budget open' : `Up to ${money(request.budget, request.currency)}`}</span><span><Icon name="pin" size={16} />{placeText(request)}</span></p>
     </div>
   );
 }
@@ -46,9 +47,9 @@ function ListingFacts({ listing }: { listing: ListingBrief }) {
   return (
     <div className="post-listing">
       <div>
-        <p className="price">{priceText(listing.price, listing.price_unit)}</p>
+        <p className="price">{priceText(listing.price, listing.price_unit, listing.currency)}</p>
         <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
-        <p className="quiet place"><Icon name="pin" size={16} />{[listing.area, ...facts].join(', ')}</p>
+        <p className="quiet place"><Icon name="pin" size={16} />{[placeText(listing), ...facts].join(', ')}</p>
       </div>
       {listing.papers_checked && <span className="checked">Papers seen</span>}
     </div>
