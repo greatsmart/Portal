@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Clip } from '@/components/clip';
 import { Feed } from '@/components/feed';
+import { Find } from '@/components/find';
 import { HeroSearch } from '@/components/hero-search';
 import { Icon, KindIcon } from '@/components/icons';
 import { Avatar, PersonName } from '@/components/person';
@@ -40,10 +41,11 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
           <div className="wrap hero-in">
             <div className="hero-words">
               <h1>Your next place is <em>one swipe</em> away</h1>
-              <p>Watch reels of homes, rooms, cars, gadgets and good work near you, and tutors and online services from anywhere. Message the owner directly.</p>
+              <p>Find homes, cars, gadgets and people who do good work, then message them directly.</p>
+              <Find />
               <p className="hero-do">
                 <Link className="button button-lime" href="/reels"><Icon name="play" fill size={20} />Watch reels</Link>
-                <Link className="button button-ghost" href="/campus">Find a flatmate</Link>
+                <Link className="button button-ghost" href="/browse">Explore everything</Link>
               </p>
             </div>
             {reels.items.length > 0 && (
@@ -63,12 +65,13 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
 
       <div className="wrap home">
         <div className="home-main">
+          {!welcome && <Find />}
           <Stories stories={stories.slice(0, 15)} live={live.map(({ id, host }) => ({ id, host }))} />
           <div className="compose">
             {person ? <Avatar person={person} /> : <span className="avatar avatar-m avatar-empty"><Icon name="user" /></span>}
-            <Link className="compose-box" href="/post">What’s new{person ? `, ${person.name.split(' ')[0]}` : ''}?</Link>
+            <Link className="compose-box" href="/post/new">What’s new{person ? `, ${person.name.split(' ')[0]}` : ''}?</Link>
             <div className="compose-kinds">
-              <Link href="/post"><Icon name="reels" />Reel</Link>
+              <Link href="/post/new"><Icon name="reels" />Reel</Link>
               <Link href="/live/new"><Icon name="live" />Go live</Link>
               <Link href="/sell"><Icon name="tag" />Sell</Link>
               <Link href="/requests/new"><Icon name="ask" />Ask</Link>
@@ -128,7 +131,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
           {requests.items.length > 0 && (
             <section className="box">
               <div className="section-head"><h2>Wanted now</h2><Link href="/requests">See all</Link></div>
-              <RequestList items={requests.items} />
+              <RequestList items={requests.items} near={Boolean(mine?.country)} />
             </section>
           )}
           <p className="quiet">See it before you pay, and look for the Checked badge. <Link href="/safety">Safety advice</Link></p>

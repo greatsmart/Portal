@@ -39,7 +39,7 @@ export default async function ReelsHome({ searchParams }: PageProps<'/reels'>) {
       {items.length ? <Reels key={`${String(following)}${topic}${items[0].id}`} start={start} filter={filter} follows={follows} /> : (
         <div className="reels-empty">
           <p>{topic ? `No reels with #${topic} yet.` : following ? 'The people you follow haven’t posted a reel yet.' : 'No reels yet. Yours could be the first.'}</p>
-          <Link className="button" href={following || topic ? '/reels' : '/post'}>{following || topic ? 'Watch other reels' : 'Post a reel'}</Link>
+          <Link className="button" href={following || topic ? '/reels' : '/post/new'}>{following || topic ? 'Watch other reels' : 'Post a reel'}</Link>
         </div>
       )}
       <DataSaver />

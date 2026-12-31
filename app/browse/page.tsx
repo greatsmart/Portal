@@ -39,9 +39,10 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
   const currency = priceCurrency(filters);
   const where = remote ? 'online, from anywhere' : [params.area, params.city, country && countryName(country)].filter(Boolean).join(', ');
   const narrow = Boolean(params.q || filters.categories || country);
+  const inGroup = isGroup(params.group) && (!category || (GROUPS[params.group].categories as readonly string[]).includes(category)) ? params.group : undefined;
   // Keeps the place when the kind changes.
   const kindLink = (key?: string) => `/browse?${new URLSearchParams(Object.entries({
-    category: key, country: params.country, city: params.city, area: params.area, remote: remote ? '1' : undefined,
+    group: inGroup, category: key, country: params.country, city: params.city, area: params.area, remote: remote ? '1' : undefined,
   }).filter((e): e is [string, string] => Boolean(e[1])))}`;
   const heading = `${category ? CATEGORIES[category].name : group ? GROUPS[group].name : params.q ? `Results for “${params.q}”` : 'Explore Portal'}${where ? (remote ? ` ${where}` : ` in ${where}`) : ''}`;
 
@@ -57,16 +58,18 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
             <button className="button">Search</button>
           </form>
           {navonOn() && <p>Not sure what to type? <Link className="on-dark" href="/navon">Ask Navon</Link></p>}
+          <p>Have something to offer? <Link className="on-dark" href="/requests">See what people want</Link></p>
         </div>
       </section>
       <div className="wrap page">
         <nav className="kinds" aria-label="Categories">
-          {CATEGORY_KEYS.map((key) => (
+          {(inGroup ? GROUPS[inGroup].categories : CATEGORY_KEYS).map((key) => (
             <Link key={key} href={kindLink(category === key ? undefined : key)} aria-current={category === key ? 'page' : undefined}>
               <span className={`kind-icon art-${key}`}><KindIcon category={key} /></span>{CATEGORIES[key].name}
             </Link>
           ))}
         </nav>
+        {inGroup && <p className="all-kinds"><Link href="/browse">See all kinds</Link></p>}
         {people.length > 0 && (
           <section className="people">
             <h2>People</h2>
@@ -113,7 +116,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
                 </Sheet>
               ) : <Link className="button button-quiet button-small" href="/join">Join to save this search</Link>)}
             </div>
-            {items.length ? <ListingGrid items={items} /> : (
+            {items.length ? <ListingGrid items={items} near={Boolean(country)} /> : (
               <div className="empty">
                 <p>{where && !remote ? `Nothing here ${params.city ? `in ${params.city}` : `in ${country ? countryName(country) : where}`} yet. ` : 'No listings match yet. '}Save this search and we will tell you when something is posted, or look further away.</p>
                 <p className="empty-do">

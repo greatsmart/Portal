@@ -32,20 +32,20 @@ export default async function CampusPage({ searchParams }: PageProps<'/campus'>)
         <p className="quiet">{campus.full}: {areas}.</p>
         <section className="section">
           <div className="section-head"><h2>Rooms to share</h2><Link href="/sell">Share your room</Link></div>
-          {shares.items.length ? <ListingGrid items={shares.items} /> : <p className="empty">No shared rooms here yet. Got a free bed? Post it.</p>}
+          {shares.items.length ? <ListingGrid items={shares.items} near /> : <p className="empty">No shared rooms here yet. Got a free bed? Post it.</p>}
         </section>
         <section className="section">
           <div className="section-head"><h2>Looking for a flatmate</h2><Link href="/requests/new">Say what you need</Link></div>
-          {looking.items.length ? <RequestList items={looking.items} /> : <p className="empty">Nobody has asked yet. Post what you are looking for.</p>}
+          {looking.items.length ? <RequestList items={looking.items} near /> : <p className="empty">Nobody has asked yet. Post what you are looking for.</p>}
         </section>
         <section className="section">
           <div className="section-head"><h2>Places to rent, cheapest first</h2><Link href="/browse?category=homes_rent">See all homes</Link></div>
-          {rooms.items.length ? <ListingGrid items={rooms.items} /> : <p className="empty">No places near {campus.name} yet. Check the other schools, or post a request.</p>}
+          {rooms.items.length ? <ListingGrid items={rooms.items} near /> : <p className="empty">No places near {campus.name} yet. Check the other schools, or post a request.</p>}
         </section>
         {gadgets.items.length > 0 && (
           <section className="section">
             <div className="section-head"><h2>Laptops, phones and repairs</h2><Link href="/browse?group=gadgets">See all gadgets</Link></div>
-            <ListingGrid items={gadgets.items} />
+            <ListingGrid items={gadgets.items} near />
           </section>
         )}
       </div>

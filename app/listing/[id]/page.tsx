@@ -78,9 +78,12 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
             <Comments postId={post.id} owner={listing.seller_id} initial={comments} />
           </section>
         )}
+        {!own && listing.status === 'active' && (
+          <p className="reach-bar"><span className="price">{priceText(listing.price, listing.price_unit, listing.currency)}</span><a className="button" href="#seller"><Icon name="chat" size={19} />Message</a></p>
+        )}
       </article>
 
-      <aside className="panel">
+      <aside className="panel" id="seller">
         <div className="seller">
           <Avatar person={seller} size="l" />
           <h2><Link href={`/u/${seller.handle}`}><PersonName person={seller} /></Link></h2>
@@ -135,7 +138,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         )}
       </aside>
     </div>
-    {others.length > 0 && <section className="section"><h2>More like this</h2><ListingGrid items={others} /></section>}
+    {others.length > 0 && <section className="section"><h2>More like this</h2><ListingGrid items={others} near /></section>}
     </div>
   );
 }

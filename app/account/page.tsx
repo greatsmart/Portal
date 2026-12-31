@@ -23,11 +23,10 @@ export default async function Account() {
         <div className="seller"><Avatar person={person} size="l" /><div><h1>{person.name}</h1><p className="quiet">{plural(person.followers, 'follower')}</p></div></div>
         {isLive && <form action={signOut}><button className="button button-quiet">Sign out</button></form>}
       </div>
-      <nav className="chips" aria-label="Account">
+      <nav className="chips account-chips" aria-label="Account">
         <Link href={`/u/${person.handle}`}>See my page</Link>
         <Link href="/account/profile">Edit profile</Link>
         <Link href="/saved">Saved</Link>
-        <Link href="/messages">Messages</Link>
         <Link href="/deals">Deals and receipts</Link>
         <Link href="/account/searches">Saved searches</Link>
         {(person.trades.length > 0 || listings.length > 0) && <Link href="/account/report">Your week</Link>}

@@ -37,7 +37,7 @@ export function Stories({ stories, live }: { stories: Story[]; live: LiveNow[] }
   return (
     <section className="stories" aria-label="Latest from sellers">
       <ul>
-        <li><Link className="story story-add" href="/post"><span className="story-ring"><span className="story-plus"><Icon name="plus" size={28} /></span></span><span>Your post</span></Link></li>
+        <li><Link className="story story-add" href="/post/new"><span className="story-ring"><span className="story-plus"><Icon name="plus" size={28} /></span></span><span>Your post</span></Link></li>
         {live.map((room) => (
           <li key={room.id}><Link className="story story-live" href={`/live/${room.id}`}><span className="story-ring"><Avatar person={room.host} size="l" /><b>Live</b></span><span>{room.host.name}</span></Link></li>
         ))}

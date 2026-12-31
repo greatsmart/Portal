@@ -99,7 +99,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<'/
         </nav>
         {tab === 'posts' && (feed.items.length
           ? <div className="column"><Feed key={person.id} start={feed} filter={{ author: person.id }} /></div>
-          : <p className="empty">{own ? <>Nothing posted yet. <Link href="/post">Share your first post.</Link></> : 'Nothing posted yet.'}</p>)}
+          : <p className="empty">{own ? <>Nothing posted yet. <Link href="/post/new">Share your first post.</Link></> : 'Nothing posted yet.'}</p>)}
         {tab === 'listings' && (listings.length ? <ListingGrid items={listings} /> : <p className="empty">Nothing on offer right now.</p>)}
         {tab === 'reviews' && (
           <div className="column">

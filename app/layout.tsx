@@ -55,18 +55,16 @@ export default async function Layout({ children }: { children: React.ReactNode }
               </Link>
               <nav className="top-links" aria-label="Main">
                 <NavLink href="/">Home</NavLink>
-                <NavLink href="/reels">Reels</NavLink>
-                <NavLink href="/live">Live</NavLink>
-                <NavLink href="/campus">Campus</NavLink>
                 <NavLink href="/browse" also={['/listing']}>Explore</NavLink>
+                <NavLink href="/reels" also={['/live']}>Reels</NavLink>
+                <NavLink href="/campus">Campus</NavLink>
                 <NavLink href="/requests">Requests</NavLink>
               </nav>
               <div className="top-tools">
-                <NavLink className="tool tool-phone" href="/browse"><Icon name="search" /><span className="sr">Explore</span></NavLink>
-                {navonOn() && <NavLink className="tool tool-navon" href="/navon"><Icon name="spark" /><span>Ask Navon</span></NavLink>}
+                {navonOn() && <NavLink className="tool tool-navon tool-wide" href="/navon"><Icon name="spark" /><span>Ask Navon</span></NavLink>}
                 {person ? (
                   <>
-                    <NavLink className="tool tool-wide" href="/activity"><Icon name="bell" /><span className="sr">Activity</span><Badge n={alerts} /></NavLink>
+                    <NavLink className="tool" href="/activity"><Icon name="bell" /><span className="sr">Activity</span><Badge n={alerts} /></NavLink>
                     <NavLink className="tool" href="/messages"><Icon name="chat" /><span className="sr">Messages</span><Badge n={unread} /></NavLink>
                     <NavLink className="tool-me tool-wide" href="/account"><Avatar person={person} size="s" /><span className="sr">Your account</span></NavLink>
                   </>
@@ -94,19 +92,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
           </footer>
           <nav className="tabbar" aria-label="Quick links">
             <NavLink href="/"><Icon name="home" /><span>Home</span></NavLink>
-            <NavLink href="/reels"><Icon name="reels" /><span>Reels</span></NavLink>
+            <NavLink href="/browse" also={['/listing']}><Icon name="search" /><span>Explore</span></NavLink>
             <Link className="tabbar-post" href="/post"><span><Icon name="plus" size={26} /></span><span className="sr">Post</span></Link>
-            {person ? (
-              <>
-                <NavLink href="/activity"><Icon name="bell" /><span>Activity</span><Badge n={alerts} /></NavLink>
-                <NavLink href="/account"><Avatar person={person} size="s" /><span>You</span></NavLink>
-              </>
-            ) : (
-              <>
-                <NavLink href="/requests"><Icon name="ask" /><span>Requests</span></NavLink>
-                <NavLink href="/sign-in" also={['/join']}><Icon name="user" /><span>Sign in</span></NavLink>
-              </>
-            )}
+            <NavLink href="/reels" also={['/live']}><Icon name="reels" /><span>Reels</span></NavLink>
+            {person ? <NavLink href="/account"><Avatar person={person} size="s" /><span>You</span></NavLink>
+              : <NavLink href="/sign-in" also={['/join']}><Icon name="user" /><span>Sign in</span></NavLink>}
           </nav>
           <Notices />
           {person && <CheckIn />}

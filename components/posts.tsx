@@ -12,7 +12,8 @@ export const Art = ({ category, size = 72 }: { category: Category; size?: number
   <div className={`art art-${category}`} aria-hidden="true"><KindIcon category={category} size={size} /></div>
 );
 
-export function ListingCard({ listing }: { listing: Listing }) {
+/** `near` leaves out the country, for lists where every place is in the same one. */
+export function ListingCard({ listing, near = false }: { listing: Listing; near?: boolean }) {
   const facts = factsText(listing);
   return (
     <li className="card">
@@ -25,7 +26,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
       <div className="card-body">
         <p className="price">{priceText(listing.price, listing.price_unit, listing.currency)}</p>
         <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
-        <p className="quiet place"><Icon name="pin" size={16} />{placeText(listing)}</p>
+        <p className="quiet place"><Icon name="pin" size={16} />{placeText(listing, !near)}</p>
         <div className="card-foot">
           {facts.length > 0 ? (
             facts.slice(0, 2).map((fact) => <span key={fact} className="fact"><Icon name={factIcon(fact)} size={17} />{fact}</span>)
@@ -37,11 +38,11 @@ export function ListingCard({ listing }: { listing: Listing }) {
   );
 }
 
-export const ListingGrid = ({ items }: { items: Listing[] }) => (
-  <ul className="grid">{items.map((l) => <ListingCard key={l.id} listing={l} />)}</ul>
+export const ListingGrid = ({ items, near }: { items: Listing[]; near?: boolean }) => (
+  <ul className="grid">{items.map((l) => <ListingCard key={l.id} listing={l} near={near} />)}</ul>
 );
 
-export function RequestList({ items }: { items: BuyerRequest[] }) {
+export function RequestList({ items, near = false }: { items: BuyerRequest[]; near?: boolean }) {
   return (
     <ul className="requests">
       {items.map((r) => (
@@ -49,7 +50,7 @@ export function RequestList({ items }: { items: BuyerRequest[] }) {
           <span className={`request-icon art-${r.category}`}><KindIcon category={r.category} size={26} /></span>
           <div>
             <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
-            <p className="quiet"><PersonName person={r.buyer} /> in {placeText(r)}, {timeAgo(r.created_at)}</p>
+            <p className="quiet"><PersonName person={r.buyer} /> in {placeText(r, !near)}, {timeAgo(r.created_at)}</p>
           </div>
           <p className="price">{r.budget === null ? 'Budget open' : `Up to ${money(r.budget, r.currency)}`}</p>
           {r.status !== 'open' && <span className="tag tag-off">{r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</span>}
@@ -61,8 +62,8 @@ export function RequestList({ items }: { items: BuyerRequest[] }) {
 
 export function PostTabs({ now }: { now: 'post' | 'live' | 'sell' | 'request' }) {
   const tabs = [
-    ['post', '/post', 'reels', 'Reel or post'], ['live', '/live/new', 'live', 'Go live'],
     ['sell', '/sell', 'tag', 'Offer something'], ['request', '/requests/new', 'ask', 'Ask for something'],
+    ['post', '/post/new', 'reels', 'Reel or update'], ['live', '/live/new', 'live', 'Go live'],
   ] as const;
   return (
     <nav className="tabs tabs-wide" aria-label="What are you posting?">
