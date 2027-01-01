@@ -17,9 +17,6 @@ import { isLive, photoUrl } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
 
-/** Fills the last row of kinds with the other ways in. */
-const MORE = [['/campus', 'campus', 'Near my campus'], ['/requests', 'requests', 'What people want'], ['/browse', 'everything', 'See everything']] as const;
-
 export default async function Home({ searchParams }: PageProps<'/'>) {
   const { left, feed } = await searchParams;
   const following = feed === 'following';
@@ -136,9 +133,8 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
             <h2>Browse by kind</h2>
             <nav className="kinds kinds-all" aria-label="Categories">
               {CATEGORY_KEYS.map((key) => (
-                <Link key={key} href={`/browse?category=${key}`}><span className={`kind-icon art-${key}`}><KindArt kind={key} /></span>{CATEGORIES[key].name}</Link>
+                <Link key={key} href={`/browse?category=${key}`}><span className="kind-icon"><KindArt kind={key} /></span>{CATEGORIES[key].name}</Link>
               ))}
-              {MORE.map(([href, kind, name]) => <Link key={href} href={href}><span className={`kind-icon art-${kind}`}><KindArt kind={kind} /></span>{name}</Link>)}
             </nav>
           </section>
           {requests.items.length > 0 && (

@@ -119,7 +119,7 @@ export function LiveRoomView({ room, follows }: { room: LiveRoom; follows: boole
           </ol>
           {pinned && (
             <Link className="reel-listing" href={`/listing/${pinned.id}`}>
-              {pinned.photos[0] ? <img src={photoUrl(pinned.photos[0])} alt="" /> : <span className={`art-${pinned.category}`}><KindArt kind={pinned.category} /></span>}
+              {pinned.photos[0] ? <img src={photoUrl(pinned.photos[0])} alt="" /> : <span className="art-thumb"><KindArt kind={pinned.category} /></span>}
               <span><strong>{priceText(pinned.price, pinned.price_unit, pinned.currency)}</strong>{pinned.title}</span><Icon name="right" size={18} />
             </Link>
           )}

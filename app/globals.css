@@ -129,9 +129,7 @@ summary { cursor: pointer; }
 /* Pictures for listings without a photo, and the boards that requests are shown on */
 .art { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; color: rgb(255 255 255 / 0.92); }
 [class*='art-'] { background: linear-gradient(140deg, var(--a), var(--b)); }
-.art-campus { --a: #1a63dc; --b: #0f2f70; }
-.art-requests { --a: #d99a12; --b: #6b4406; }
-.art-everything { --a: #44708f; --b: #14324a; }
+.art, .viewer-art, .navon-art, .art-thumb { --k-ink: #fff; --k-blue: #6fa6ff; --k-teal: #5fdcec; background: radial-gradient(circle at 50% 42%, #24406b, #132036 75%); }
 .art-homes_rent { --a: #1a63dc; --b: #0f2f70; }
 .art-roommates { --a: #7a3fe0; --b: #371a78; }
 .art-homes_sale { --a: #c4501b; --b: #6a1f12; }
@@ -264,18 +262,22 @@ summary { cursor: pointer; }
 .follow-list a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.9rem 0.5rem; }
 .kinds a { display: grid; justify-items: center; align-content: start; gap: 0.4rem; padding-block: 0.3rem; border-radius: 12px; color: var(--ink); font-size: 0.88rem; font-weight: 500; line-height: 1.25; text-align: center; text-decoration: none; }
-/* A 3D picture that stands on a soft tile of its own colour and rises a little above it. */
-img.kind-art.kind-art { display: block; max-width: none; height: auto; aspect-ratio: 1; object-fit: contain; border-radius: 0; }
-.reel-listing .kind-art { width: 2.7rem; }
-.kind-icon { position: relative; display: block; width: min(4.5rem, 100%); height: 3.7rem; margin-top: 0.75rem; border-radius: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--a) var(--tile-1, 26%), var(--paper)), color-mix(in srgb, var(--a) var(--tile-2, 11%), var(--paper))); }
-.kind-icon .kind-art { position: absolute; bottom: 0.2rem; left: 50%; width: min(4.3rem, 96%); translate: -50%; filter: drop-shadow(0 5px 5px rgb(6 16 34 / 0.22)); transition: transform 0.45s var(--spring); transform-origin: 50% 90%; }
-a:hover > .kind-icon .kind-art, a:focus-visible > .kind-icon .kind-art { transform: translateY(-4px) scale(1.1) rotate(-3deg); }
-a:active > .kind-icon .kind-art { transform: scale(0.94, 0.88); }
-.art .kind-art { width: min(44%, 15rem); filter: drop-shadow(0 12px 14px rgb(0 0 0 / 0.3)); }
-.viewer-art .kind-art { width: min(72%, 20rem); filter: drop-shadow(0 16px 20px rgb(0 0 0 / 0.35)); }
 .kinds-all { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem 0.3rem; }
 .kinds-all a { margin-inline: -0.3rem; font-size: 0.82rem; }
 html[data-text='huge'] .kinds-all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Thin line drawings on a round tile, with one detail in blue or teal. This is the look Smart chose. */
+.kind-art { display: block; flex: none; width: 2rem; height: 2rem; overflow: visible; color: var(--k-ink, #10213a); }
+.k-blue { stroke: var(--k-blue, #1a63dc); }
+.k-teal { stroke: var(--k-teal, #0a8799); }
+.k-full { fill: var(--k-teal, #0a8799); stroke-width: 1; }
+.kind-icon { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; max-width: 100%; aspect-ratio: 1; border: 1px solid var(--tile-line, #cddcf5); border-radius: 50%; background: var(--tile, #edf3fe); transition: background 0.2s, border-color 0.2s, scale 0.35s var(--spring); }
+.kind-icon .kind-art { width: 58%; height: auto; aspect-ratio: 1; }
+a:hover > .kind-icon { border-color: var(--k-blue, #1a63dc); scale: 1.06; }
+a:active > .kind-icon { scale: 0.94; }
+.find { --tile: #1b2f52; --tile-line: #2f4f82; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6; }
+.art .kind-art { width: min(30%, 11rem); height: auto; aspect-ratio: 1; stroke-width: 2; }
+.viewer-art .kind-art { width: min(50%, 14rem); height: auto; aspect-ratio: 1; stroke-width: 1.8; }
+.ask-kind { --k-ink: currentColor; --k-blue: #cfe0ff; --k-teal: #c9f6fb; }
 .kinds a:hover { text-decoration: underline; }
 .kinds a[aria-current] { color: var(--link); font-weight: 700; }
 .kinds a[aria-current] .kind-icon { outline: 3px solid var(--link); outline-offset: 2px; }
@@ -307,10 +309,8 @@ html[data-text='huge'] .kinds-all { grid-template-columns: repeat(2, minmax(0, 1
 .requests h3 a { color: inherit; text-decoration: none; }
 .requests h3 a::after { content: ''; position: absolute; inset: 0; }
 .requests .price { flex: none; font-size: 1rem; }
-.request-icon { display: grid; place-items: center; flex: none; width: 3.1rem; height: 3.1rem; }
-.request-icon[class*='art-'] { background: none; }
-.request-icon .kind-art { width: 3.1rem; }
-.ask-kind .kind-art { width: 2.6rem; }
+.request-icon { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border: 1px solid var(--tile-line, #cddcf5); border-radius: 50%; background: var(--tile, #edf3fe); }
+.request-icon .kind-art { width: 1.75rem; height: 1.75rem; }
 .box .requests li { flex-wrap: wrap; padding: 0.75rem 0; border-width: 0 0 1px; border-radius: 0; }
 .box .requests li:last-child { border: 0; padding-bottom: 0; }
 .box .requests .price { flex-basis: 100%; padding-left: 3.8rem; margin-top: -0.7rem; }
@@ -661,7 +661,6 @@ textarea { resize: vertical; }
 .navon-found li a > span:last-child { display: grid; }
 .navon-found img, .navon-art { width: 5rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
 .navon-art { display: grid; place-items: center; }
-.navon-art .kind-art { width: 3.2rem; aspect-ratio: 1; }
 .navon-keep { display: flex; gap: 0.7rem; align-items: flex-start; width: 100%; }
 .navon-keep input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 0.15rem; }
 .two-step { display: grid; gap: 1.5rem; align-items: start; margin-top: 1rem; }
@@ -736,8 +735,6 @@ th, td { padding: 0.6rem 0.8rem; border: 1px solid var(--line); text-align: left
 /* Finding and choosing */
 .find { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; margin-top: 1.1rem; }
 .find nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.2rem, 1fr)); gap: 0.4rem; }
-.find .kind-icon { background: linear-gradient(160deg, color-mix(in srgb, var(--a) 60%, rgb(255 255 255 / 0.22)), color-mix(in srgb, var(--a) 30%, rgb(255 255 255 / 0.1))); width: 100%; max-width: 4.5rem; }
-.find .kind-icon .kind-art { width: min(4.2rem, 96%); }
 .find nav a { display: grid; justify-items: center; gap: 0.35rem; color: inherit; font-size: 0.88rem; font-weight: 500; text-decoration: none; }
 .home-main > .find { margin: 0 0 1.25rem; }
 .choices { display: grid; gap: 0.75rem; }
@@ -909,10 +906,8 @@ button.tool-me { padding: 0; border: 0; background: none; }
 :is(.drop-panel, .groups) li a, .you-out { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 2.75rem; padding: 0.3rem 0.9rem 0.3rem 0.6rem; border: 0; border-radius: 12px; background: none; color: var(--ink); font-weight: 500; text-align: left; text-decoration: none; }
 :is(.drop-panel, .groups) li a:hover, .you-out:hover { background: var(--surface); }
 :is(.drop-panel, .groups) li a[aria-current] { background: var(--blue-pale); color: var(--link-deep); font-weight: 700; }
-.menu-icon { display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 10px; }
-.menu-icon[class*='art-'] { background: none; }
-.menu-icon .kind-art { width: 2.35rem; margin: -0.15rem; }
-.menu-icon:not([class*='art-']) { background: var(--blue-pale); color: var(--link); }
+.menu-icon { display: grid; place-items: center; flex: none; width: 2.2rem; height: 2.2rem; border: 1px solid var(--tile-line, #cddcf5); border-radius: 50%; background: var(--tile, #edf3fe); color: var(--k-blue, #1a63dc); }
+.menu-icon .kind-art { width: 1.35rem; height: 1.35rem; stroke-width: 3.4; }
 .you-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.6rem; border-radius: 12px; color: var(--ink); text-decoration: none; }
 .you-head:hover { background: var(--surface); }
 .you-head > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
@@ -1056,7 +1051,7 @@ kbd { padding: 0.1rem 0.4rem; border: 1px solid currentColor; border-radius: 6px
 h3, .lead { text-wrap: pretty; }
 main:focus { outline: 0; }
 @supports (corner-shape: squircle) {
-  .post, .box, .card, .panel, .plan, .group, .sheet, .drop-panel, .quick > div, .cookies, .earn, .ready fieldset, .navon-card, .kind-icon, .menu-icon, input, select, textarea { corner-shape: squircle; }
+  .post, .box, .card, .panel, .plan, .group, .sheet, .drop-panel, .quick > div, .cookies, .earn, .ready fieldset, .navon-card, input, select, textarea { corner-shape: squircle; }
 }
 html[data-text='large'] { font-size: 118.75%; }
 html[data-text='huge'] { font-size: 137.5%; }
@@ -1164,14 +1159,14 @@ html[data-text] :is(.tool:not(.quick-open), .tool-me) { width: 42px; }
 /* Dark mode: chosen by the person, or by their device when they haven't chosen. Keep both lists the same. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    color-scheme: dark; --tile-1: 62%; --tile-2: 24%;
+    color-scheme: dark; --tile: #1b2b46; --tile-line: #27426b; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6;
     --ink: #e8eef6; --ink-2: #c8d3e2; --quiet: #a3b0c5; --surface: #0a131e; --paper: #132131; --line: #26384d; --edge: #3b5069; --edge-strong: #7f91aa;
     --link: #8dbcff; --link-deep: #b5d3ff; --blue-pale: #173252; --gold-pale: #3a2e10; --gold-ink: #ffd98a; --coral-text: #ff8c78; --coral-pale: #3f1a14; --coral-ink: #ffc4b8;
     --teal: #74dfc9; --teal-pale: #0d3a34; --teal-ink: #b5f2e5; --glass: rgb(19 33 49 / 0.94); --bone: #1e3046;
   }
 }
 :root[data-theme='dark'] {
-    color-scheme: dark; --tile-1: 62%; --tile-2: 24%;
+    color-scheme: dark; --tile: #1b2b46; --tile-line: #27426b; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6;
     --ink: #e8eef6; --ink-2: #c8d3e2; --quiet: #a3b0c5; --surface: #0a131e; --paper: #132131; --line: #26384d; --edge: #3b5069; --edge-strong: #7f91aa;
     --link: #8dbcff; --link-deep: #b5d3ff; --blue-pale: #173252; --gold-pale: #3a2e10; --gold-ink: #ffd98a; --coral-text: #ff8c78; --coral-pale: #3f1a14; --coral-ink: #ffc4b8;
     --teal: #74dfc9; --teal-pale: #0d3a34; --teal-ink: #b5f2e5; --glass: rgb(19 33 49 / 0.94); --bone: #1e3046;

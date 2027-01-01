@@ -35,7 +35,7 @@ export function PostActions({ post, title, children }: { post: Post; title: stri
 export function RequestBoard({ request, link = false }: { request: RequestBrief; link?: boolean }) {
   return (
     <div className={`ask art-${request.category}`}>
-      <p className="ask-kind"><KindArt kind={request.category} wide={2.6} /> Looking for</p>
+      <p className="ask-kind"><KindArt kind={request.category} /> Looking for</p>
       <p className="ask-title">{link ? <Link href={`/requests/${request.id}`}>{request.title}</Link> : request.title}</p>
       <p className="ask-facts"><span>{request.budget === null ? 'Budget open' : `Up to ${money(request.budget, request.currency)}`}</span><span><Icon name="pin" size={16} />{placeText(request)}</span></p>
     </div>
@@ -104,7 +104,7 @@ export function PostCard({ post, first = false, open = false }: { post: Post; fi
             onLove={() => { setHearts((n) => n + 1); if (!like.on) void like.set(true); }} />
           {hearts > 0 && <span key={hearts} className="burst" aria-hidden="true"><Icon name="heart" fill size={110} /></span>}
         </div>
-      ) : listing ? <Link href={path} tabIndex={-1} aria-hidden="true" className={`art art-${listing.category}`}><KindArt kind={listing.category} wide={18} /></Link> : null}
+      ) : listing ? <Link href={path} tabIndex={-1} aria-hidden="true" className="art"><KindArt kind={listing.category} /></Link> : null}
 
       {listing && <ListingFacts listing={listing} />}
       {post.tagged && <><ListingFacts listing={post.tagged} /><TakeOrRun post={post} /></>}

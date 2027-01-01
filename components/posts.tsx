@@ -11,7 +11,7 @@ import { SaveButton } from './reactions';
 
 /** Stands in for a photo when a listing has none. */
 export const Art = ({ category }: { category: Category }) => (
-  <div className={`art art-${category}`} aria-hidden="true"><KindArt kind={category} wide={12} /></div>
+  <div className="art" aria-hidden="true"><KindArt kind={category} /></div>
 );
 
 /** `near` leaves out the country, for lists where every place is in the same one. */
@@ -59,7 +59,7 @@ export function RequestList({ items, near = false }: { items: BuyerRequest[]; ne
     <ul className="requests">
       {items.map((r) => (
         <li key={r.id}>
-          <span className={`request-icon art-${r.category}`}><KindArt kind={r.category} /></span>
+          <span className="request-icon"><KindArt kind={r.category} /></span>
           <div>
             <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
             <p className="quiet"><PersonName person={r.buyer} /> in {placeText(r, !near)}, {timeAgo(r.created_at)}</p>

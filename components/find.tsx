@@ -15,7 +15,7 @@ export const Find = () => (
       <button className="button">Search</button>
     </form>
     <nav aria-label="Main kinds">
-      {PLACES.map(([href, kind, name]) => <Link key={href} href={href}><span className={`kind-icon art-${kind}`}><KindArt kind={kind} /></span>{name}</Link>)}
+      {PLACES.map(([href, kind, name]) => <Link key={href} href={href}><span className="kind-icon"><KindArt kind={kind} /></span>{name}</Link>)}
     </nav>
   </div>
 );

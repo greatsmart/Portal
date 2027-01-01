@@ -78,7 +78,7 @@ export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
             <ul id="quick-list" role="listbox" aria-label="Results" ref={list}>
               {found.map((item, i) => (
                 <li key={`${item.group}${item.href}`} id={`quick-${i}`} role="option" aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => go(item)}>
-                  {item.kind ? <span className={`menu-icon art-${item.kind}`}><KindArt kind={item.kind} /></span> : <span className="menu-icon"><Icon name={item.icon ?? 'right'} size={20} /></span>}
+                  {item.kind ? <span className="menu-icon"><KindArt kind={item.kind} /></span> : <span className="menu-icon"><Icon name={item.icon ?? 'right'} size={20} /></span>}
                   <span>{item.name}</span><small>{item.group}</small>
                 </li>
               ))}

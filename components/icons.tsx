@@ -80,10 +80,35 @@ export const KindIcon = ({ category, size = 28 }: { category: Category; size?: n
   </svg>
 );
 
-/** The 3D picture of a kind, for anywhere bigger than a line of text. `wide` is how wide it shows, in rem. */
+/** An open-ended spanner that points up and to the right. */
+const Spanner = ({ x, y, tone, long = 15, scale = 1 }: { x: number; y: number; tone: string; long?: number; scale?: number }) => (
+  <path className={tone} transform={`translate(${x} ${y}) rotate(45) scale(${scale})`} d={`M-3 ${long}V-6.600A8 8 0 0 1-4-21v6.500l4 2.500 4-2.500V-21A8 8 0 0 1 3-6.600V${long}a3 3 0 0 1-6 0z`} />
+);
+const roof = 'M4 29 30 6l26 23M40 14V9.500h8v12';
+
+/** Smart's chosen style: thin lines, with one detail in blue (k-blue) or teal (k-teal). */
+const DRAWINGS: Record<ArtKind, React.ReactNode> = {
+  homes_rent: <><path d={`${roof}M10 25v26a3 3 0 0 0 3 3h12V38a3 3 0 0 1 3-3h7`} /><g className="k-blue" transform="translate(50 42) rotate(45)"><path d="M-3-1.050V19h6v-4.500h3.500V9H3V-1.050A8.500 8.500 0 1 0-3-1.050z" /><circle cy="-11" r="1.200" /></g></>,
+  roommates: <><circle cx="20" cy="14" r="9" /><circle cx="45" cy="14.500" r="7.500" /><path d="M18 47H7a3 3 0 0 1-3-3c0-9 7-15.500 16-15.500 5 0 9 2 12 5 3-3 7-5 12-5 9 0 16 6.500 16 15.500a3 3 0 0 1-3 3H46" /><path className="k-teal" d="M32 58 22.500 48.500a6.200 6.200 0 0 1 8.800-8.800l.7.700.7-.700a6.200 6.200 0 0 1 8.800 8.800z" /></>,
+  homes_sale: <><path d={`${roof}M10 25v26a3 3 0 0 0 3 3h20M24 54V35`} /><g className="k-blue"><path d="M34 33h11l16 15.500a2.500 2.500 0 0 1 0 3.500L52.500 60.500a2.500 2.500 0 0 1-3.500 0L33 45V34a1 1 0 0 1 1-1z" /><circle cx="39.500" cy="39.500" r="1.200" /></g></>,
+  land: <><path d="M26 23.500 2 37l30 17 30-17-24-13.500M17 28.500l30 17M47 28.500l-30 17" /><path className="k-blue" d="M32 15v19" /><circle className="k-blue" cx="32" cy="9" r="6" /></>,
+  car_hire: <><path d="M10 54H6a3 3 0 0 1-3-3v-9c0-4 2-6 6-6.500l6-8c1.500-2 3-2.500 5-2.500h13c3 0 5 1 7 3l8 7.500 9 2c3 .700 4 3 4 6v7a3 3 0 0 1-3 3h-4M22 54h20M12 36h35M29 25.500V36" /><circle cx="16" cy="54" r="6" /><circle cx="48" cy="54" r="6" /><g className="k-blue"><circle cx="17" cy="12" r="3.800" /><path d="M21 12h14M31 12v3.500M53 22.500c-5-5-8-8.500-8-12.500a8 8 0 0 1 16 0c0 4-3 7.500-8 12.500z" /><circle cx="53" cy="10" r="1.800" /></g></>,
+  home_repair: <><g transform="translate(31 33) rotate(-45)"><path d="M-14-25H2c6 0 10 2 13 8-5-2.500-8-2-11 .500V-12h-7v-3.500h-11zM-4 13v14a3.500 3.500 0 0 0 7 0V13M-4-12v4M3-12v3" /></g><Spanner tone="k-teal" x={37} y={28} long={25} scale={1.15} /></>,
+  ac_equipment: <><rect x="3" y="6" width="58" height="27" rx="6" /><path d="M12 33v-5a2 2 0 0 1 2-2h36a2 2 0 0 1 2 2v5" /><path className="k-teal" d="M46 15h7M20 40c-5 6 4 10-1 17M33 40c-5 6 4 10-1 17M46 40c-5 6 4 10-1 17" /></>,
+  gadgets: <><path d="M8 42V13a4 4 0 0 1 4-4h38a4 4 0 0 1 4 4v7M36 50H9c-4 0-6-2.500-6-7h16l2 2h15" /><path className="k-teal" d="m15 26 7-9M21 26l6-8" /><g className="k-blue"><rect x="41" y="26" width="20" height="33" rx="4" /><path d="M48.500 31.500h5M50 53.500h2" /></g></>,
+  gadget_repair: <><path d="M44 14V9a5 5 0 0 0-5-5H15a5 5 0 0 0-5 5v46a5 5 0 0 0 5 5h24a5 5 0 0 0 5-5v-9M23 10.500h8M23 53.500h8" /><Spanner tone="k-teal" x={42} y={34} /></>,
+  tutors: <><path d="M32 17v34M43 12.500c-4 .700-8 2-11 4.500-5-4-12-5-20-5v34c8 0 15 1 20 5 5-4 12-5 20-5v-8M12 17H8a3 3 0 0 0-3 3v32c10 0 20 1 27 5 7-4 17-5 27-5V31" /><path className="k-teal" transform="translate(50 21) rotate(40)" d="M-3.500-17h7V6L0 13l-3.500-7zM-3.500-11h7" /></>,
+  online_services: <><path d="M10 47V24a4 4 0 0 1 4-4h36a4 4 0 0 1 4 4v23M3 50h21l3 2.500h10l3-2.500h21c0 4.500-3 7-7 7H10c-4 0-7-2.500-7-7z" /><path className="k-teal" d="m26 28-6 6 6 6M38 28l6 6-6 6" /><path className="k-teal" strokeDasharray="3.500 5" d="M35 12a16 16 0 0 1 26 18" /></>,
+  beauty: <><path d="m45 15-3-4.500a3 3 0 0 0-2.500-1.500H25a3 3 0 0 0-3 2l-2.500 6H9a5 5 0 0 0-5 5v28a5 5 0 0 0 5 5h46a5 5 0 0 0 5-5V25M9 12h6M10 25h4" /><circle cx="32" cy="37" r="13.500" /><circle className="k-teal" cx="32" cy="37" r="7.800" /><path className="k-teal k-full" d="M55 3c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8z" /></>,
+  car_repair: <><path d="m12 26 5-13.500A5 5 0 0 1 22 9h20a5 5 0 0 1 5 3.500l2.500 7M4 21h6M32 49H17v5a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3V35c0-6 2-9 7-9h27M24 42h12" /><ellipse cx="14.500" cy="35" rx="3.500" ry="2.500" /><Spanner tone="k-blue" x={47} y={43} /></>,
+  campus: <><path d="M4 25 32 11l28 14-28 14zM14 31v14c0 4.500 8 8 18 8s18-3.500 18-8V31" /><path className="k-teal" d="M32 25l24 5v13" /><circle className="k-teal" cx="56" cy="47" r="3.500" /></>,
+  requests: <><path d="M52 21v-6a6 6 0 0 0-6-6H10a6 6 0 0 0-6 6v23a6 6 0 0 0 6 6h4v11l12-11M15 20h24M15 31h10" /><g className="k-blue"><circle cx="43" cy="39" r="11" /><path d="m51 47 9 9" /></g></>,
+  everything: <><rect x="5" y="5" width="23" height="23" rx="5" /><rect x="36" y="5" width="23" height="23" rx="5" /><rect x="5" y="36" width="23" height="23" rx="5" /><g className="k-teal"><circle cx="46" cy="46" r="9.500" /><path d="m53 53 7 7" /></g></>,
+};
 export type ArtKind = Category | 'campus' | 'requests' | 'everything';
-export const KindArt = ({ kind, wide = 5 }: { kind: ArtKind; wide?: number }) => (
-  <img className="kind-art" src={`/kinds/${kind}-160.webp`} srcSet={`/kinds/${kind}-160.webp 160w, /kinds/${kind}-480.webp 480w`} sizes={`${wide}rem`} width={160} height={160} alt="" loading="lazy" decoding="async" />
+/** The drawing of a kind, for anywhere bigger than a line of text. Its box sets the size and the colours. */
+export const KindArt = ({ kind }: { kind: ArtKind }) => (
+  <svg className="kind-art" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{DRAWINGS[kind]}</svg>
 );
 
 /** The picture that goes with a fact such as “3 bedrooms”. */

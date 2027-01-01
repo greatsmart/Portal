@@ -14,7 +14,7 @@ export default function Find() {
       <div className="find-all">
         {CATEGORY_KEYS.map((kind) => (
           <section key={kind} className="box">
-            <h2><span className={`menu-icon art-${kind}`}><KindArt kind={kind} /></span><Link href={findPath(kind)}>{serviceInfo(kind).name}</Link></h2>
+            <h2><span className="menu-icon"><KindArt kind={kind} /></span><Link href={findPath(kind)}>{serviceInfo(kind).name}</Link></h2>
             <p className="quiet">{serviceInfo(kind).lead}</p>
             {kind !== 'online_services' && <details><summary>Choose an area</summary><ul className="links">{AREAS.map((area) => <li key={area}><Link prefetch={false} href={findPath(kind, area)}>{area}</Link></li>)}</ul></details>}
           </section>

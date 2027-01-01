@@ -10,7 +10,7 @@ import { LookSwitch } from './look';
 import { Avatar } from './person';
 
 const PlaceIcon = ({ place }: { place: Place }) => (place.kind
-  ? <span className={`menu-icon art-${place.kind}`}><KindArt kind={place.kind} /></span>
+  ? <span className="menu-icon"><KindArt kind={place.kind} /></span>
   : <span className="menu-icon"><Icon name={place.icon ?? 'right'} size={20} /></span>);
 
 export const PlaceList = ({ items, here }: { items: Place[]; here?: string }) => (

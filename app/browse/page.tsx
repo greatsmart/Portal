@@ -65,7 +65,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
         <nav className="kinds" aria-label="Categories">
           {(inGroup ? GROUPS[inGroup].categories : CATEGORY_KEYS).map((key) => (
             <Link key={key} href={kindLink(category === key ? undefined : key)} aria-current={category === key ? 'page' : undefined}>
-              <span className={`kind-icon art-${key}`}><KindArt kind={key} /></span>{CATEGORIES[key].name}
+              <span className="kind-icon"><KindArt kind={key} /></span>{CATEGORIES[key].name}
             </Link>
           ))}
         </nav>

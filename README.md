@@ -91,6 +91,4 @@ Access rules live in the database, in `supabase/migrations/`. Add a new migratio
 
 The team page shows how the market is doing: answers within 24 hours, people who come back, and which cities are active. Two accounts working together can still record a deal that never happened, so look at reports before trusting a new seller’s reviews.
 
-The 3D category pictures in `public/kinds/` are our own. `art/icons.py` models them in Blender (`pip install bpy`, then `python art/icons.py 480 40 <name>`, which writes to `/tmp/b3d/out/`). Save each one as WebP at 160 and 480 pixels.
-
 The sample photos in `public/sample/` are free to use with credit. The videos in `public/reels/` are made from them. `/photo-credits` names the photographers, so keep that page for as long as the photos are there.

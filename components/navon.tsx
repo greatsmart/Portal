@@ -45,7 +45,7 @@ export function Navon({ training }: { training: boolean }) {
                 <p className="quiet">{l.found.length ? (l.close ? 'Nothing matched every word. Close to it:' : 'On Portal now:') : 'Nothing on Portal matches yet:'} {l.looked}</p>
                 <ul>{l.found.map((f) => (
                   <li key={f.id}><Link href={`/listing/${f.id}`}>
-                    {f.photo ? <img src={f.photo} alt="" loading="lazy" /> : <span className={`navon-art art-${f.category}`}><KindArt kind={f.category} /></span>}
+                    {f.photo ? <img src={f.photo} alt="" loading="lazy" /> : <span className="navon-art"><KindArt kind={f.category} /></span>}
                     <span><strong>{f.title}</strong><span>{f.price}</span><span className="quiet">{f.about}</span></span>
                   </Link></li>
                 ))}</ul>

@@ -38,7 +38,7 @@ export default async function FindPage({ params }: PageProps<'/find/[...where]'>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
       <section className="band">
         <div className="wrap find-top">
-          <span className={`kind-icon art-${kind}`}><KindArt kind={kind} /></span>
+          <span className="kind-icon"><KindArt kind={kind} /></span>
           <div>
             <nav className="trail" aria-label="You are here"><Link href="/find">Find</Link>{area && <Link href={findPath(kind)}>{name}</Link>}</nav>
             <h1>{name} in {place}</h1>
