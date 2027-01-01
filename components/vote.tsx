@@ -5,7 +5,7 @@ import { count } from '@/lib/catalog';
 import type { Post } from '@/lib/types';
 import { useVote } from './viewer';
 
-/** "Take it or run": a quick opinion on a home, a room or a car. The result shows after voting. */
+/** "Take it or run": a one-tap opinion at the top of the comments on a home, a room or a car. The result shows after voting. */
 export function TakeOrRun({ post }: { post: Pick<Post, 'id' | 'takes' | 'runs' | 'vote'> }) {
   const { vote, set } = useVote(post.id, post.vote, (take) => setVote(post.id, take));
   const takes = post.takes - Number(post.vote === true) + Number(vote === true);

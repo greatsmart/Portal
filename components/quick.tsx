@@ -5,12 +5,17 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as Key } from 
 import { ACTIONS, EXPLORE, HELP, MINE, type Place } from '@/lib/menu';
 import { Icon, KindArt } from './icons';
 import { flipTheme } from './look';
+import { askNavonAbout } from './navon-panel';
 import { say } from './viewer';
 
 type Item = Place & { group: string; run?: () => void };
 const flat = (groups: { name: string; items: Place[] }[], group?: string): Item[] => groups.flatMap((g) => g.items.map((item) => ({ ...item, group: group ?? g.name })));
 
-/** The quick menu: one box that searches Portal, opens any page and does common things. Ctrl K, ⌘ K or / opens it. */
+/** Words that read like a wish, such as “2-bed in Woji under 1.5m”, are for Navon first. */
+const wish = (words: string) => /\b(under|below|near|for|who|need|want|cheap\w*|somebody|someone)\b|\d\s*(k|m)\b/i.test(words) || words.split(/\s+/).length > 3;
+const EXAMPLES = ['2-bed flat in Woji under 1.5m', 'Used laptop under 400k', 'A room near UNIPORT'];
+
+/** The quick menu behind the search bar: it searches Portal, asks Navon, opens any page and does common things. Ctrl K, ⌘ K or / opens it. */
 export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -18,17 +23,17 @@ export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
   const [open, setOpen] = useState(false);
   const [words, setWords] = useState('');
   const [at, setAt] = useState(0);
-  const [hint, setHint] = useState('');
 
-  const show = () => { if (dialog.current?.open) return; setWords(''); setAt(0); setOpen(true); dialog.current?.showModal(); };
+  const show = (start = '') => { if (dialog.current?.open) return; setWords(start); setAt(0); setOpen(true); dialog.current?.showModal(); };
   useEffect(() => {
-    setHint(/mac|iphone|ipad/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K');
     const key = (event: KeyboardEvent) => {
       const typing = (event.target as Element)?.closest?.('input, textarea, select, [contenteditable]');
       if ((event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) || (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey)) { event.preventDefault(); show(); }
     };
+    const asked = (event: Event) => show((event as CustomEvent<string>).detail);
     addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    addEventListener('portal:quick', asked);
+    return () => { removeEventListener('keydown', key); removeEventListener('portal:quick', asked); };
   }, []);
 
   const all = useMemo<Item[]>(() => [
@@ -39,13 +44,16 @@ export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
   ].filter((item) => navon || !('navon' in item)), [navon, member]);
   const typed = words.trim().toLowerCase();
   const found = useMemo<Item[]>(() => {
-    if (!typed) return all.filter((item) => item.group === 'Do' || item.kind).slice(0, 9);
+    const navonFor = (text: string): Item[] => (navon ? [{ href: `#navon-${text}`, name: text, icon: 'spark', group: 'Ask Navon', run: () => askNavonAbout(text) }] : []);
+    if (!typed) return [...EXAMPLES.flatMap(navonFor), ...all.filter((item) => item.kind)].slice(0, 9);
     const parts = typed.split(/\s+/);
+    const search: Item[] = [{ href: `/browse?q=${encodeURIComponent(words.trim())}`, name: `Search for “${words.trim()}”`, icon: 'search', group: 'Search' }];
+    const ask = navonFor(words.trim()).map((item) => ({ ...item, name: `Ask Navon: “${words.trim()}”`, group: 'AI helper' }));
     return [
-      { href: `/browse?q=${encodeURIComponent(words.trim())}`, name: `Search for “${words.trim()}”`, icon: 'search', group: 'Search' },
+      ...(wish(typed) ? [...ask, ...search] : [...search, ...ask]),
       ...all.filter((item) => parts.every((part) => item.name.toLowerCase().includes(part))).slice(0, 7),
     ];
-  }, [typed, words, all]);
+  }, [typed, words, all, navon]);
 
   function go(item: Item) {
     dialog.current?.close();
@@ -62,17 +70,13 @@ export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
   }
 
   return (
-    <>
-      <button type="button" className="tool quick-open" onClick={show} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-        <Icon name="search" /><span className="quick-word">Search</span><kbd aria-hidden="true">{hint}</kbd>
-      </button>
       <dialog ref={dialog} className="quick" aria-label="Search and quick menu" onClose={() => setOpen(false)} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
         {open && (
           <div>
             <div className="quick-bar">
               <Icon name="search" />
               <input autoFocus type="search" enterKeyHint="go" role="combobox" aria-expanded="true" aria-controls="quick-list" aria-activedescendant={`quick-${at}`} aria-label="Search Portal or go to a page"
-                placeholder="What do you need?" value={words} onChange={(event) => { setWords(event.target.value); setAt(0); }} onKeyDown={key} maxLength={80} autoComplete="off" />
+                placeholder={navon ? 'Search, or ask Navon' : 'What do you need?'} value={words} onChange={(event) => { setWords(event.target.value); setAt(0); }} onKeyDown={key} maxLength={80} autoComplete="off" />
               <button type="button" className="round" onClick={() => dialog.current?.close()}><Icon name="close" /><span className="sr">Close</span></button>
             </div>
             <ul id="quick-list" role="listbox" aria-label="Results" ref={list}>
@@ -87,6 +91,5 @@ export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
           </div>
         )}
       </dialog>
-    </>
   );
 }

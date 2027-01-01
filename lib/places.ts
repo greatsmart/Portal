@@ -54,5 +54,8 @@ const number = new Intl.NumberFormat('en');
 export const money = (amount: number, currency: string) =>
   SIGNS[currency] ? `${SIGNS[currency]}${number.format(amount)}` : `${currency} ${number.format(amount)}`;
 
+/** The shortest name for where somebody is looking. */
+export const placeName = (p: { country?: string; city?: string; area?: string }) => p.area ?? p.city ?? (p.country ? countryName(p.country) : 'Everywhere');
+
 /** The city and country of a person, in words. */
 export const placeOf = (p: { country: string | null; city: string }) => (p.country ? `${p.city ? `${p.city}, ` : ''}${countryName(p.country)}` : p.city);

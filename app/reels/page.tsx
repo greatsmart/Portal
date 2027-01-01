@@ -31,10 +31,11 @@ export default async function ReelsHome({ searchParams }: PageProps<'/reels'>) {
     <div className="reels-page">
       <h1 className="sr">Reels</h1>
       <nav className="reels-tabs" aria-label="Reels">
-        <Link href="/live"><Icon name="live" size={19} />Live</Link>
+        <Link href="/reels" aria-current={following || topic ? undefined : 'page'}>Reels</Link>
         <Link href="/reels?feed=following" aria-current={following ? 'page' : undefined}>Following</Link>
-        <Link href="/reels" aria-current={following || topic ? undefined : 'page'}>For you</Link>
+        <Link href="/live">Live</Link>
         {topic && <Link href={`/reels?topic=${encodeURIComponent(topic)}`} aria-current="page">#{topic}</Link>}
+        <Link className="reels-find" href="/browse"><Icon name="search" /><span className="sr">Search</span></Link>
       </nav>
       {items.length ? <Reels key={`${String(following)}${topic}${items[0].id}`} start={start} filter={filter} follows={follows} /> : (
         <div className="reels-empty">

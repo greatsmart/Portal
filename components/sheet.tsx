@@ -33,14 +33,16 @@ export function Sheet({ button, title, className = 'button', onOpen, children }:
       <button type="button" className={className} aria-haspopup="dialog" onClick={() => { setOpen(true); onOpen?.(); dialog.current?.showModal(); }}>{button}</button>
       <dialog
         ref={dialog} className="sheet" aria-label={title} onClose={(event) => { if (event.target === dialog.current) setOpen(false); }}
-        onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}
+        // Following a link, or sending a search, leaves the panel behind.
+        onClick={(event) => { if (event.target === dialog.current || (event.target as Element).closest('a[href]')) dialog.current?.close(); }}
+        onSubmit={(event) => { if ((event.target as HTMLFormElement).matches('[data-go]')) dialog.current?.close(); }}
       >
         {open && (
           <div className="sheet-body">
-            <header onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+            <div className="sheet-top" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
               <h2>{title}</h2>
               <button type="button" className="round" onClick={() => dialog.current?.close()}><Icon name="close" /><span className="sr">Close</span></button>
-            </header>
+            </div>
             {children}
           </div>
         )}

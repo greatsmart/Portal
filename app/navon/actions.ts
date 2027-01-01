@@ -3,15 +3,15 @@
 import { after } from 'next/server';
 import { CATEGORIES, factsText, priceText, type Category } from '@/lib/catalog';
 import { findListings, me as myProfile } from '@/lib/data';
-import { currencyOf, placeText } from '@/lib/places';
+import { currencyOf } from '@/lib/places';
 import { answer, navonOn, takeQuestion } from '@/lib/navon';
 import { readTurns, searchPath, searchText } from '@/lib/navon-prompt';
 import { saveExchange } from '@/lib/navon-training';
 import { photoUrl } from '@/lib/supabase/config';
 import { myId } from '@/lib/supabase/server';
 
-export type Found = { id: string; title: string; price: string; about: string; category: Category; photo: string | null };
-export type Said = { text: string; looked?: string; close?: boolean; found?: Found[]; more?: string } | { error: string };
+export type Found = { id: string; title: string; price: string; about: string; category: Category; photo: string | null; checked: boolean; seller: { id: string; name: string } };
+export type Said = { text: string; looked?: string; close?: boolean; found?: Found[]; more?: string; tip?: string } | { error: string };
 
 const PROBLEMS = {
   mine: 'You have asked Navon 20 questions today, which is the most in a day. The search on Explore still works.',
@@ -42,10 +42,11 @@ export async function askNavon(raw: unknown, keep: boolean): Promise<Said> {
     }
     return {
       text, looked: searchText(shown), close: shown !== asked && result.items.length > 0,
+      tip: result.items[0] && CATEGORIES[result.items[0].category].advice,
       more: result.more ? searchPath(shown) : undefined,
       found: result.items.map((l) => ({
         id: l.id, title: l.title, price: priceText(l.price, l.price_unit, l.currency), category: l.category,
-        about: [CATEGORIES[l.category].tag, placeText(l), ...factsText(l).slice(0, 2)].join(', '), photo: l.photos[0] ? photoUrl(l.photos[0]) : null,
+        about: [l.remote ? 'Online' : l.area || l.city, ...factsText(l).slice(0, 2)].join(' · '), checked: l.seller.is_checked, seller: { id: l.seller.id, name: l.seller.name }, photo: l.photos[0] ? photoUrl(l.photos[0]) : null,
       })),
     };
   } catch (error) {

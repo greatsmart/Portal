@@ -35,6 +35,7 @@ export function Gallery({ photos, alt, onOpen, onLove, first = false }: {
       {photos.length > 1 && (
         <>
           <span className="gallery-count" aria-hidden="true">{at + 1}/{photos.length}</span>
+          <span className="gallery-dots" aria-hidden="true">{photos.map((path, i) => <i key={path} data-on={i === at || undefined} />)}</span>
           {at > 0 && <button type="button" className="round gallery-left" onClick={() => go(-1)}><Icon name="left" /><span className="sr">Previous photo</span></button>}
           {at < photos.length - 1 && <button type="button" className="round gallery-right" onClick={() => go(1)}><Icon name="right" /><span className="sr">Next photo</span></button>}
         </>

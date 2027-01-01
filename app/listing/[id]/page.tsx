@@ -11,6 +11,7 @@ import { PhoneButtons } from '@/components/phone';
 import { Avatar, PersonName } from '@/components/person';
 import { PostActions } from '@/components/post-card';
 import { Art, ListingGrid } from '@/components/posts';
+import { Price } from '@/components/price';
 import { SplitRent } from '@/components/split';
 import { Visit } from '@/components/visit';
 import { FollowButton } from '@/components/reactions';
@@ -62,7 +63,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         )}
         <p className="quiet"><Link href={`/browse?category=${listing.category}`}>{info.name}</Link> in {placeText(listing)}, posted {timeAgo(listing.created_at)}</p>
         <h1>{listing.title}</h1>
-        <p className="price price-large">{priceText(listing.price, listing.price_unit, listing.currency)}</p>
+        <p className="price price-large"><Price of={listing} /></p>
         {facts.length > 0 && (
           <ul className="facts">{facts.map((fact) => <li key={fact}><Icon name={factIcon(fact)} />{fact}</li>)}</ul>
         )}
@@ -81,7 +82,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
           </section>
         )}
         {!own && listing.status === 'active' && (
-          <p className="reach-bar"><span className="price">{priceText(listing.price, listing.price_unit, listing.currency)}</span><a className="button" href="#seller"><Icon name="chat" size={19} />Message</a></p>
+          <p className="reach-bar"><span className="price"><Price of={listing} /></span><a className="button" href="#seller"><Icon name="chat" size={19} />Message</a></p>
         )}
       </article>
 

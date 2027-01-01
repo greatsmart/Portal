@@ -30,24 +30,24 @@ export const CATEGORIES: Record<Category, CategoryInfo> = {
     advice: 'Ask to see the unit running, and get a receipt that names the model.',
   },
   gadgets: {
-    name: 'Gadgets and electronics', tag: 'Gadgets', unit: 'total', property: false,
+    name: 'Gadgets', tag: 'Gadgets', unit: 'total', property: false,
     advice: 'Test it before you pay, and get a receipt with the seller’s name. For a phone, dial *#06#, check that the number matches the box, and make sure the last owner has signed out.',
   },
   gadget_repair: {
-    name: 'Gadget repairs', tag: 'Gadget repairs', unit: 'job', property: false,
+    name: 'Tech repairs', tag: 'Tech repairs', unit: 'job', property: false,
     advice: 'Back up your files and sign out of your accounts first. Agree the price in a message, and test the device before you pay the balance.',
   },
   car_repair: { name: 'Car repairs', tag: 'Car repairs', unit: 'job', property: false, advice: REPAIR_ADVICE },
   tutors: {
-    name: 'Tutors and lessons', tag: 'Lessons', unit: 'hour', property: false,
+    name: 'Tutors', tag: 'Lessons', unit: 'hour', property: false,
     advice: 'Ask for a short trial lesson, agree the days and the price for each lesson in a deal, and pay for a few lessons at a time. A parent should join a child’s first lesson.',
   },
   online_services: {
-    name: 'Online services', tag: 'Online service', unit: 'job', property: false,
+    name: 'Online work', tag: 'Online work', unit: 'job', property: false,
     advice: 'Write down what you will get and by when in a deal, look at earlier work, and pay in stages.',
   },
   beauty: {
-    name: 'Beauty and photography', tag: 'Beauty and photos', unit: 'job', property: false,
+    name: 'Beauty and photos', tag: 'Beauty and photos', unit: 'job', property: false,
     advice: 'Look at real photos of earlier work, and agree the date, the price and any deposit in a deal.',
   },
 };
@@ -57,14 +57,18 @@ export const CATEGORY_KEYS = Object.keys(CATEGORIES) as Category[];
 export const isCategory = (value: unknown): value is Category =>
   typeof value === 'string' && Object.hasOwn(CATEGORIES, value);
 
-/** The tabs of the home page search. */
+/** The main kinds: the chips above the feed, on Explore and on Wanted now. */
 export const GROUPS = {
-  homes: { name: 'Homes and land', any: 'Any kind', categories: ['homes_rent', 'roommates', 'homes_sale', 'land'] },
-  cars: { name: 'Cars', any: 'Any car', categories: ['car_hire'] },
-  gadgets: { name: 'Gadgets', any: 'Any gadget', categories: ['gadgets', 'gadget_repair'] },
-  services: { name: 'Services', any: 'Any service', categories: ['tutors', 'online_services', 'beauty', 'home_repair', 'ac_equipment', 'gadget_repair', 'car_repair'] },
-} satisfies Record<string, { name: string; any: string; categories: Category[] }>;
+  homes: { name: 'Homes', categories: ['homes_rent', 'roommates', 'homes_sale', 'land'] },
+  cars: { name: 'Cars', categories: ['car_hire', 'car_repair'] },
+  gadgets: { name: 'Gadgets', categories: ['gadgets', 'gadget_repair'] },
+  services: { name: 'Services', categories: ['tutors', 'online_services', 'beauty', 'home_repair', 'ac_equipment', 'gadget_repair', 'car_repair'] },
+} satisfies Record<string, { name: string; categories: Category[] }>;
 export type Group = keyof typeof GROUPS;
+/** Work someone does for you. Its card leads with the starting price and how fast they answer. */
+export const isWork = (category: Category) => (GROUPS.services.categories as Category[]).includes(category) && category !== 'ac_equipment';
+/** The colour of a request: teal for work, amber for homes, cars and things. */
+export const wantTone = (category: Category) => (isWork(category) ? 'teal' : 'amber');
 export const isGroup = (value: unknown): value is Group => typeof value === 'string' && Object.hasOwn(GROUPS, value);
 
 /** The words people in West Africa use for how used something is. */
@@ -116,6 +120,10 @@ export function priceText(price: number | null, unit: PriceUnit, currency: strin
   if (price === null) return 'Ask for the price';
   return `${unit === 'job' ? 'From ' : ''}${money(price, currency)}${UNITS[unit].after}`;
 }
+
+/** The price in two parts, so a card can make the amount stand out: “₦2,800,000” and “/ year”. */
+export const priceParts = (price: number | null, unit: PriceUnit, currency: string): [string, string] =>
+  (price === null ? ['Ask for the price', ''] : [`${unit === 'job' ? 'From ' : ''}${money(price, currency)}`, unit === 'total' ? '' : `/ ${unit}`]);
 
 /** Homes that friends can share, so the rent can be split. */
 export const canSplit = (l: { category: Category; price: number | null }) =>
@@ -208,5 +216,11 @@ export function timeAgo(iso: string, now = Date.now()): string {
   }
   return '';
 }
+
+/** “37m ago”, for cards where space is short. */
+export const timeShort = (iso: string) => timeAgo(iso).replace(/^(\d+) (?:(month)|(\w))\w* ago$/, (_, n, month, unit) => `${n}${month ? 'mo' : unit} ago`);
+
+/** Groups the digits while somebody types: “1500000” becomes “1,500,000”. Anything that isn't a plain amount is left alone. */
+export const groupDigits = (text: string) => (/^[\d,\s]+$/.test(text) ? text.replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, ',') : text);
 
 export const isId = (value: string) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);

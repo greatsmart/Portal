@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Category } from './catalog';
-import { isId, pieces } from './catalog';
+import { CAMPUSES, GROUPS, isId, pieces, type Campus } from './catalog';
 import { cityKey, currencyOf } from './places';
 import {
   sampleAlerts, sampleComments, sampleConversations, sampleDeals, sampleFollows, sampleListings, sampleMenu, sampleMenuItems, samplePeople, sampleReport, samplePosts, sampleRequests, sampleReviews, sampleSearches,
@@ -9,7 +9,7 @@ import {
 import { isLive } from './supabase/config';
 import { db, myAccount, myId } from './supabase/server';
 import type {
-  Alert, BuyerRequest, Comment, Deal, EmailChoices, FeedFilter, FeedPage, Health, Listing, Menu, MenuItem, Person, Post, Profile, Rating, Review, SavedSearch, SellerReport,
+  Alert, BuyerRequest, Comment, Deal, EmailChoices, FeedFilter, FeedPage, Health, Listing, Menu, MenuItem, Person, Post, Profile, Rating, Review, SavedSearch, Place, SellerReport,
 } from './types';
 
 const PERSON = 'id, handle, name, is_checked, avatar';
@@ -21,7 +21,7 @@ const REQUEST_BRIEF = 'id, category, title, details, budget, currency, area, cit
 const REQUEST = `${REQUEST_BRIEF}, buyer_id, status, created_at,
   buyer:profiles!requests_buyer_id_fkey(${PERSON}), post:posts!posts_request_id_fkey(id)`;
 const POST = `id, kind, body, photos, video, poster, takes, runs, status, likes, comments, created_at,
-  author:profiles!posts_author_id_fkey(${PERSON}, has_phone),
+  author:profiles!posts_author_id_fkey(${PERSON}, has_phone, reply_minutes),
   listing:listings!posts_listing_id_fkey(${LISTING_BRIEF}), tagged:listings!posts_tagged_id_fkey(${LISTING_BRIEF}), request:requests!posts_request_id_fkey(${REQUEST_BRIEF})`;
 export const PAGE_SIZE = 18;
 
@@ -62,11 +62,24 @@ async function followedIds(): Promise<string[]> {
   return rows<{ seller_id: string }[]>(await (await db()).from('follows').select('seller_id').limit(500)).map((f) => f.seller_id);
 }
 
+const CAMPUS_AREAS = [...new Set((Object.keys(CAMPUSES) as Campus[]).flatMap((key) => CAMPUSES[key].areas as readonly string[]))];
+/** What a chip above the feed stands for. */
+const kindFilter = (kind: FeedFilter['kind']): { categories?: Category[]; areas?: string[] } =>
+  (kind === 'campus' ? { categories: ['homes_rent', 'roommates'], areas: CAMPUS_AREAS } : kind ? { categories: [...GROUPS[kind].categories] } : {});
+const samePlace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** Whether something on offer or wanted is where somebody looks. Online work is never too far away. */
+const isNear = (one: { country: string; city: string; area: string; remote?: boolean }, place: Place = {}) =>
+  one.remote || ((!place.country || one.country === place.country) && (!place.city || cityKey(one.city) === cityKey(place.city)) && (!place.area || samePlace(one.area, place.area)));
+
 /** Newest first. `before` is the time of the last post already shown. */
 export async function getFeed(filter: FeedFilter = {}, before?: string, size = FEED_SIZE): Promise<FeedPage> {
   const followed = filter.following ? await followedIds() : null;
+  const { categories, areas } = kindFilter(filter.kind);
+  const { country, city, area } = filter.place ?? {};
+  const placed = Boolean(country || city || area);
   if (!isLive) {
-    const found = samplePosts.filter((p) => (!followed || followed.includes(p.author.id)) && (!filter.saved || p.saved) && (!filter.reels || p.video)
+    const about = (p: Post) => p.listing ?? p.tagged ?? p.request;
+    const found = samplePosts.filter((p) => { const it = about(p); return it ? (!categories || categories.includes(it.category)) && (!areas || areas.includes(it.area)) && isNear(it, filter.place) : !categories; }).filter((p) => (!followed || followed.includes(p.author.id)) && (!filter.saved || p.saved) && (!filter.reels || p.video)
       && (!filter.topic || pieces(p.body).some((w) => w.text.toLowerCase() === `#${filter.topic}`))
       && (!filter.author || p.author.id === filter.author) && (!before || p.created_at < before));
     return { items: found.slice(0, size), more: found.length > size };
@@ -78,6 +91,19 @@ export async function getFeed(filter: FeedFilter = {}, before?: string, size = F
     query = query.in('id', saves.map((s) => s.post_id));
   } else {
     query = query.eq('status', 'live');
+  }
+  if (categories || placed) {
+    // A post is about one thing at most: a listing, the listing a reel shows, or a request. Keep it when that thing fits.
+    const here = [country && `country.eq.${country}`, area && `area.ilike.${quoted(area.replace(/[\\%_*]/g, ''))}`].filter(Boolean);
+    for (const about of ['listing', 'tagged', 'request'] as const) {
+      if (categories) query = query.in(`${about}.category`, categories);
+      if (areas) query = query.in(`${about}.area`, areas);
+      if (!placed) continue;
+      const where = [...here, city && (about === 'request' ? `city.ilike.${quoted(city.replace(/[\\%_*]/g, ''))}` : `city_key.eq.${quoted(cityKey(city))}`)].filter(Boolean).join(',');
+      query = query.or(about === 'request' ? `and(${where})` : `remote.is.true,and(${where})`, { referencedTable: about });
+    }
+    // Plain updates aren't tied to a place, so they stay unless one kind was asked for.
+    query = query.or(`listing.not.is.null,tagged.not.is.null,request.not.is.null${categories ? '' : ',and(listing_id.is.null,tagged_id.is.null,request_id.is.null)'}`);
   }
   if (followed) query = query.in('author_id', followed);
   if (filter.reels) query = query.not('video', 'is', null);
@@ -143,7 +169,7 @@ export async function unseenAlerts(): Promise<number> {
 export type Filters = {
   q?: string; categories?: Category[]; country?: string; city?: string; area?: string; areas?: readonly string[]; remote?: boolean;
   /** Prices in different currencies can't be compared, so a price filter or order looks at one currency only. */
-  currency?: string; min?: number; max?: number; beds?: number; sort?: 'new' | 'low' | 'high' | 'best'; page?: number;
+  currency?: string; min?: number; max?: number; beds?: number; /** Only sellers whose name Portal has checked. */ checked?: boolean; sort?: 'new' | 'low' | 'high' | 'best'; page?: number;
 };
 /** The one currency these filters compare prices in, or undefined when they don't look at prices. */
 export const priceCurrency = (f: Filters) =>
@@ -164,14 +190,15 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
         && (l.remote || ((!f.country || l.country === f.country) && (!city || cityKey(l.city) === city) && (!f.area || l.area.toLowerCase() === f.area.toLowerCase())))
         && (!f.areas || f.areas.includes(l.area)) && (!currency || l.currency === currency)
         && (f.min === undefined || (l.price ?? -1) >= f.min) && (f.max === undefined || (l.price ?? Infinity) <= f.max)
-        && (!f.beds || (l.beds ?? 0) >= f.beds) && words.every((w) => text.includes(w));
+        && (!f.beds || (l.beds ?? 0) >= f.beds) && (!f.checked || l.seller.is_checked) && words.every((w) => text.includes(w));
     });
     if (f.sort === 'low') found.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     if (f.sort === 'high') found.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
     if (f.sort === 'best') found.sort((a, b) => b.seller.deals_done - a.seller.deals_done);
     return { items: found.slice(from, from + size), more: found.length > from + size };
   }
-  let query = (await db()).from('listings').select(LISTING).eq('status', 'active');
+  let query = (await db()).from('listings').select<string, Listing>(f.checked ? LISTING.replace('_fkey(', '_fkey!inner(') : LISTING).eq('status', 'active');
+  if (f.checked) query = query.eq('seller.is_checked', true);
   if (f.q) query = query.textSearch('search', f.q, { type: 'websearch', config: 'english' });
   if (f.categories) query = query.in('category', f.categories);
   if (f.remote) query = query.eq('remote', true);
@@ -192,6 +219,28 @@ export async function findListings(f: Filters = {}, size = PAGE_SIZE): Promise<{
   return { items: await withSaves(items.slice(0, size)), more: items.length > size };
 }
 
+/** How many rooms, lodges and shared flats are on offer near each school. */
+export async function campusCounts(): Promise<Record<Campus, number>> {
+  const keys = Object.keys(CAMPUSES) as Campus[];
+  const kinds: Category[] = ['homes_rent', 'roommates'];
+  const totals = await Promise.all(keys.map(async (key) => {
+    const areas = CAMPUSES[key].areas as readonly string[];
+    if (!isLive) return sampleListings.filter((l) => kinds.includes(l.category) && areas.includes(l.area)).length;
+    const { count, error } = await (await db()).from('listings').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('country', 'NG').in('category', kinds).in('area', [...areas]);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  }));
+  return Object.fromEntries(keys.map((key, i) => [key, totals[i]])) as Record<Campus, number>;
+}
+
+export async function savedCount(): Promise<number> {
+  if (!isLive) return samplePosts.filter((p) => p.saved).length;
+  if (!(await myId())) return 0;
+  const { count, error } = await (await db()).from('saves').select('post_id', { count: 'exact', head: true });
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export const getListing = cache(async (id: string): Promise<Listing | null> => {
   if (!isId(id)) return null;
   if (!isLive) return sampleListings.find((l) => l.id === id) ?? null;
@@ -206,17 +255,18 @@ export async function listingsBy(sellerId: string, own = false): Promise<Listing
 }
 
 export async function findRequests(
-  f: { category?: Category; categories?: Category[]; country?: string; areas?: readonly string[]; page?: number } = {}, size = PAGE_SIZE,
+  f: { category?: Category; categories?: Category[]; country?: string; city?: string; areas?: readonly string[]; page?: number } = {}, size = PAGE_SIZE,
 ): Promise<{ items: BuyerRequest[]; more: boolean }> {
   const from = ((f.page ?? 1) - 1) * size;
   const wanted = f.category ? [f.category] : f.categories;
   if (!isLive) {
-    const found = sampleRequests.filter((r) => (!wanted || wanted.includes(r.category)) && (!f.country || r.country === f.country) && (!f.areas || f.areas.includes(r.area)));
+    const found = sampleRequests.filter((r) => (!wanted || wanted.includes(r.category)) && (!f.country || r.country === f.country) && (!f.city || cityKey(r.city) === cityKey(f.city)) && (!f.areas || f.areas.includes(r.area)));
     return { items: found.slice(from, from + size), more: found.length > from + size };
   }
   let query = (await db()).from('requests').select(REQUEST).eq('status', 'open');
   if (wanted) query = query.in('category', wanted);
   if (f.country) query = query.eq('country', f.country);
+  if (f.city) query = query.ilike('city', f.city.replace(/[\\%_*]/g, ''));
   if (f.areas) query = query.in('area', [...f.areas]);
   const items = rows<BuyerRequest[]>(await query.order('created_at', { ascending: false }).order('id').range(from, from + size));
   return { items: items.slice(0, size), more: items.length > size };

@@ -16,7 +16,7 @@ export function MessageBox({ to, name, about, id, signedIn, here, starter }: {
       <input type="hidden" name="to" value={to} />
       {about && <input type="hidden" name={about} value={id} />}
       <label className="field">
-        <span className="label">Message {name}</span>
+        <span className="label">Your message</span>
         <textarea name="body" rows={3} maxLength={2000} required defaultValue={starter} />
       </label>
       {about === 'listing' && <QuickAsks />}

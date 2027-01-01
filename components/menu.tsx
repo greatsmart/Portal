@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { EXPLORE, MINE, type Place } from '@/lib/menu';
+import { MINE, type Place } from '@/lib/menu';
 import type { Person } from '@/lib/types';
 import { Icon, KindArt } from './icons';
-import { LookSwitch } from './look';
 import { Avatar } from './person';
 
 const PlaceIcon = ({ place }: { place: Place }) => (place.kind
@@ -84,25 +83,12 @@ function Dropdown({ button, label, className, panelClass, current, children }: {
   );
 }
 
-export function ExploreMenu({ navon }: { navon: boolean }) {
-  const here = usePathname();
-  const current = ['/browse', '/listing', '/campus', '/requests', '/navon', '/live', '/find'].some((path) => here === path || here.startsWith(`${path}/`));
-  return (
-    <Dropdown className="top-drop" panelClass="mega" current={current} button={<><Icon name="search" size={19} />Explore<Icon name="down" size={15} /></>}>
-      {EXPLORE.map((group) => (
-        <section key={group.name}><h2>{group.name}</h2><PlaceList items={group.items.filter((place) => navon || !place.navon)} here={here} /></section>
-      ))}
-    </Dropdown>
-  );
-}
-
 export function YouMenu({ person, signOut }: { person: Person; signOut: ReactNode }) {
   const here = usePathname();
   return (
     <Dropdown label="Your account" className="tool-me" panelClass="you" current={here.startsWith('/account')} button={<Avatar person={person} size="s" />}>
       <Link className="you-head" href={`/u/${person.handle}`}><Avatar person={person} /><span><strong>{person.name}</strong><span>See my page</span></span></Link>
-      {MINE.map((group) => <section key={group.name}><h2>{group.name}</h2><PlaceList items={group.items.filter((place) => place.href !== '/account/look')} here={here} /></section>)}
-      <LookSwitch compact />
+      {MINE.map((group) => <section key={group.name}><h2>{group.name}</h2><PlaceList items={group.items} here={here} /></section>)}
       {signOut}
     </Dropdown>
   );

@@ -36,13 +36,10 @@ export function ConsentProvider({ start, on, children }: { start: Choice; on: bo
       {children}
       {asking && (
         <section className="cookies" aria-label="Cookie choice">
-          <div>
-            <h2>May we count your visit?</h2>
-            <p>It shows us which pages help people. No ads, and no recording of your screen. <Link href="/cookies">What we count</Link></p>
-          </div>
+          <p>May we count your visit? <Link href="/cookies">What we count</Link></p>
           <div className="cookies-do">
-            <button type="button" className="button button-quiet" onClick={() => void answer(false)}>Reject</button>
-            <button type="button" className="button button-quiet" onClick={() => void answer(true)}>Accept</button>
+            <button type="button" className="button button-quiet button-small" onClick={() => void answer(false)}>Reject</button>
+            <button type="button" className="button button-quiet button-small" onClick={() => void answer(true)}>Accept</button>
           </div>
         </section>
       )}

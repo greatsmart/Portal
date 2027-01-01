@@ -5,3 +5,5 @@ export const readLook = (value = ''): Look => {
   const [theme, text] = value.split('.');
   return { theme: theme === 'light' || theme === 'dark' ? theme : 'auto', text: text === 'large' || text === 'huge' ? text : 'normal' };
 };
+/** Set when somebody closes the message at the top of the preview. It goes when they close the browser. */
+export const PREVIEW = 'portal_preview';

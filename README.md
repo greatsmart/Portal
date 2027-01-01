@@ -11,7 +11,7 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Tagging:** `@name` links to a person and tells them, `#topic` opens the reels that use it.
 - **Campus** at `/campus`: rooms, flatmates and requests near UNIPORT, RSU and IAUE. Rent listings can show the price split between people.
 - **Navon** at `/navon`: an AI search helper. It turns “a two-bedroom in Woji under 1.5 million” into a search and shows the matching listings. It never reads what sellers write, so a listing can't steer it. It stays hidden until `ANTHROPIC_API_KEY` is set. When the AI can't answer, for example without credit, it matches plain words to the filters instead (`lib/navon-simple.ts`), and tries the AI again after five minutes.
-- **Any country:** listings, requests and profiles have a country and a city, and prices keep the seller’s currency. Portal does not convert prices. Online services show in every country. Members start in the country on their profile, and visitors see everywhere. Both can change it.
+- **Any country:** listings, requests and profiles have a country and a city, and prices keep the seller’s currency. Portal does not convert prices. Online services show in every country. Members start in the city on their profile, and visitors start in Port Harcourt. The place button at the top changes it for the feed, Explore and Wanted now, or switches to everywhere.
 - **Deals** at `/deals`: two people write down what they agreed, for how much and when. The other person accepts, and only the buyer can mark it finished. Both get a receipt to print. Portal never touches the money.
 - **Saved searches** at `/account/searches`: a new match, or a price that drops into range, shows under Activity, and by email for people who ask for it.
 - **Your week** at `/account/report`: what a seller’s listings did in seven days, how the prices compare, and what would help.
@@ -21,7 +21,7 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.
 - **Messages** on the site, plus WhatsApp and Call for sellers who add a phone number. Members open a number one at a time, up to 40 people a day.
-- **Quick search:** Ctrl K, ⌘K or `/` opens a menu that goes anywhere on the site and switches dark mode.
+- **Quick search:** Ctrl K, ⌘K or `/` opens a menu that goes anywhere on the site and switches dark mode. The search bar at the top opens the same menu, and can pass the words to Navon.
 - **Service and area pages** at `/find`: one page for each kind of listing and each part of Port Harcourt. A page stays out of search engines until something is listed there, so there are no empty pages in Google.
 - **Survey** at `/ready`, and “coming soon” buttons for payment, an app and a business plan. Each says at once that the thing does not exist yet, then asks. Answers carry no name and no account.
 - **Dark mode, large text and keyboard use** at `/account/look`, kept in one cookie. Motion follows the device’s “reduce motion” setting.

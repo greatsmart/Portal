@@ -15,8 +15,7 @@ export default async function NavonPage() {
   return (
     <div className="narrow page">
       <h1>Ask Navon</h1>
-      <p className="lead">Say what you need in your own words, and Navon searches Portal for you.</p>
-      <p className="quiet">Navon is an AI and can make mistakes. It doesn’t check sellers, so see it before you pay. <Link href="/safety">Safety advice</Link></p>
+      <p className="lead">Say what you need in your own words, and Navon searches Portal for you. <Link href="/safety">Safety advice</Link></p>
       <Navon training={trainingOn()} />
     </div>
   );

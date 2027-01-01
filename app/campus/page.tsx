@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CampusCards } from '@/components/campus-cards';
 import { ListingGrid, RequestList } from '@/components/posts';
 import { CAMPUSES, isCampus, type Campus } from '@/lib/catalog';
-import { findListings, findRequests } from '@/lib/data';
+import { campusCounts, findListings, findRequests } from '@/lib/data';
 
 export const metadata: Metadata = { title: 'Campus: rooms and roommates', description: 'Student rooms, lodges and roommates near UNIPORT, RSU and IAUE.' };
 
@@ -10,25 +11,19 @@ export default async function CampusPage({ searchParams }: PageProps<'/campus'>)
   const raw = (await searchParams).school;
   const school: Campus = isCampus(raw) ? raw : 'uniport';
   const campus = CAMPUSES[school];
-  const [rooms, shares, looking, gadgets] = await Promise.all([
+  const [rooms, shares, looking, gadgets, counts] = await Promise.all([
     findListings({ categories: ['homes_rent'], country: 'NG', areas: campus.areas, sort: 'low' }, 12),
     findListings({ categories: ['roommates'], areas: campus.areas }, 8),
     findRequests({ category: 'roommates', country: 'NG', areas: campus.areas }, 6),
     findListings({ categories: ['gadgets', 'gadget_repair'], country: 'NG', city: 'Port Harcourt' }, 4),
+    campusCounts(),
   ]);
   const areas = campus.areas.join(', ').replace(/, ([^,]*)$/, ' and $1');
   return (
-    <>
-      <section className="band band-campus">
-        <div className="wrap">
-          <h1>Find your room and your people</h1>
-          <p>Rooms, lodges and flatmates close to school, with the rent split between you.</p>
-          <nav className="schools" aria-label="Your school">
-            {(Object.keys(CAMPUSES) as Campus[]).map((key) => <Link key={key} href={`/campus?school=${key}`} aria-current={key === school ? 'page' : undefined}>{CAMPUSES[key].name}</Link>)}
-          </nav>
-        </div>
-      </section>
       <div className="wrap page">
+        <h1>Find your room and your people</h1>
+        <p className="lead">Rooms, lodges and flatmates close to school, with the rent split between you.</p>
+        <CampusCards counts={counts} now={school} />
         <p className="quiet">{campus.full}: {areas}.</p>
         <section className="section">
           <div className="section-head"><h2>Rooms to share</h2><Link href="/sell">Share your room</Link></div>
@@ -49,6 +44,5 @@ export default async function CampusPage({ searchParams }: PageProps<'/campus'>)
           </section>
         )}
       </div>
-    </>
   );
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { canSplit, pieces, priceText, safePath, timeAgo, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
+import { canSplit, groupDigits, pieces, priceParts, priceText, safePath, timeAgo, timeShort, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
 import { ageFrom } from '../lib/age.ts';
 import { findPath, readFind } from '../lib/find.ts';
 import { clearDetails } from '../lib/video.ts';
@@ -12,6 +12,7 @@ import { forgetPerson, saveExchange } from '../lib/navon-training.ts';
 import { COUNTRIES, cityKey, currencyOf, money, placeText } from '../lib/places.ts';
 import { tips } from '../lib/report.ts';
 import { riskIn } from '../lib/risk.ts';
+import { readPlace, toPlaceChoice, writePlace } from '../lib/where.ts';
 
 test('phone numbers become international', () => {
   assert.equal(toPhone('0803 123 4567', 'NG'), '+2348031234567');
@@ -164,9 +165,9 @@ test('Navon still searches without AI', () => {
   const cases: [string, string | null][] = [
     ['A two-bedroom flat in Woji under 1.5 million', 'Homes to rent · 2+ bedrooms · Woji, Port Harcourt, Nigeria · up to ₦1,500,000'],
     ['A room near UNIPORT', 'Homes to rent or Roommates · Choba, Alakahia, Aluu, Port Harcourt, Nigeria'],
-    ['Somebody to repair my phone screen', 'Gadget repairs'],
-    ['used laptop under 400k', 'Gadgets and electronics · “laptop” · up to ₦400,000'],
-    ['43 inch TV', 'Gadgets and electronics · “tv”'],
+    ['Somebody to repair my phone screen', 'Tech repairs'],
+    ['used laptop under 400k', 'Gadgets · “laptop” · up to ₦400,000'],
+    ['43 inch TV', 'Gadgets · “tv”'],
     ['I need a plumber in trans amadi', 'Home repairs · Trans-Amadi, Port Harcourt, Nigeria'],
     ['car with driver between 50k and 100k', 'Car hire · from ₦50,000 · up to ₦100,000'],
     ['my AC is not cooling', 'AC and equipment'],
@@ -174,13 +175,13 @@ test('Navon still searches without AI', () => {
     ['I want to buy a duplex', 'Homes for sale · “duplex”'],
     ['land above ₦20,000,000', 'Land · from ₦20,000,000'],
     ['roommate close to RSU', 'Roommates · Nkpolu, Diobu, Ada George, Port Harcourt, Nigeria'],
-    ['maths tutor in Accra under 200', 'Tutors and lessons · Accra, Ghana'], ['a flat in Nairobi under 50k', 'Homes to rent · Nairobi, Kenya · up to KES 50,000'],
-    ['laptop under $300', 'Gadgets and electronics · “laptop” · up to $300'],
+    ['maths tutor in Accra under 200', 'Tutors · Accra, Ghana'], ['a flat in Nairobi under 50k', 'Homes to rent · Nairobi, Kenya · up to KES 50,000'],
+    ['laptop under $300', 'Gadgets · “laptop” · up to $300'],
     ['hello', null], ['how do I sell my phone', null], ['the seller says I should pay now', null],
   ];
   for (const [said, expected] of cases) assert.equal(ask(said), expected, said);
   assert.equal(ask('a flat in Woji under 2m', 'make it under 900k'), 'Homes to rent · Woji, Port Harcourt, Nigeria · up to ₦900,000');
-  assert.equal(ask('a flat in Woji under 2m', 'a laptop'), 'Gadgets and electronics · “laptop”');
+  assert.equal(ask('a flat in Woji under 2m', 'a laptop'), 'Gadgets · “laptop”');
 });
 
 test('age: under 13 stops, teenagers keep one month, adults keep nothing', () => {
@@ -197,4 +198,25 @@ test('service and area addresses open only real pages', () => {
   assert.deepEqual(readFind(path.split('/').slice(2)), { kind: 'homes_rent', area: 'Woji' });
   assert.equal(readFind(['homes', 'nowhere']), null);
   assert.equal(readFind([...path.split('/').slice(2), 'extra']), null);
+});
+
+test('prices read easily, while typing and on a card', () => {
+  assert.equal(groupDigits('1500000'), '1,500,000');
+  assert.equal(groupDigits('1,5000'), '15,000');
+  assert.equal(groupDigits('007'), '7');
+  assert.equal(groupDigits('1.5m'), '1.5m');
+  assert.deepEqual(priceParts(2_800_000, 'year', 'NGN'), ['₦2,800,000', '/ year']);
+  assert.deepEqual(priceParts(385_000, 'total', 'NGN'), ['₦385,000', '']);
+  assert.deepEqual(priceParts(null, 'job', 'NGN'), ['Ask for the price', '']);
+  const ago = (minutes: number) => timeShort(new Date(Date.now() - minutes * 60_000).toISOString());
+  assert.deepEqual([ago(37), ago(125), ago(3 * 1440 + 5), ago(70 * 1440)], ['37m ago', '2h ago', '3d ago', '2mo ago']);
+});
+
+test('the place somebody looks in survives being saved, and nonsense means everywhere', () => {
+  const woji = { country: 'NG', city: 'Port Harcourt', area: 'Woji' };
+  assert.deepEqual(readPlace(writePlace(woji)), woji);
+  assert.deepEqual(readPlace(writePlace({})), {});
+  assert.deepEqual(readPlace('XX|Nowhere|"); drop'), {});
+  assert.equal(toPlaceChoice({ country: 'NG', area: 'Woji' })?.area, undefined);
+  assert.equal(toPlaceChoice({ country: 'NG', city: 'Port|"Harcourt' })?.city, 'PortHarcourt');
 });

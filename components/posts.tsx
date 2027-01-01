@@ -1,12 +1,14 @@
 import { ViewTransition } from 'react';
 import Link from 'next/link';
 import { blur } from '@/lib/blur';
-import { CATEGORIES, factsText, priceText, timeAgo, type Category } from '@/lib/catalog';
+import { CATEGORIES, factsText, timeShort, wantTone, type Category } from '@/lib/catalog';
 import { money, placeText } from '@/lib/places';
 import { photoUrl } from '@/lib/supabase/config';
 import type { BuyerRequest, Listing } from '@/lib/types';
 import { Icon, KindArt, factIcon } from './icons';
-import { Avatar, Checked, PersonName } from './person';
+import { MessageSheet } from './message';
+import { Avatar, Checked } from './person';
+import { Price } from './price';
 import { SaveButton } from './reactions';
 
 /** Stands in for a photo when a listing has none. */
@@ -36,7 +38,7 @@ export function ListingCard({ listing, near = false, morph = false, first = fals
         {listing.seller.is_checked && <Checked />}
       </div>
       <div className="card-body">
-        <p className="price">{priceText(listing.price, listing.price_unit, listing.currency)}</p>
+        <p className="price"><Price of={listing} /></p>
         <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
         <p className="quiet place"><Icon name="pin" size={16} />{placeText(listing, !near)}</p>
         <div className="card-foot">
@@ -54,18 +56,30 @@ export const ListingGrid = ({ items, near, morph }: { items: Listing[]; near?: b
   <ul className="grid">{items.map((l, i) => <ListingCard key={l.id} listing={l} near={near} morph={morph} first={morph && i === 0} />)}</ul>
 );
 
-export function RequestList({ items, near = false }: { items: BuyerRequest[]; near?: boolean }) {
+/** What people want: the budget first, and a button to answer. `small` is for the side of the page. */
+export function RequestList({ items, near = false, small = false }: { items: BuyerRequest[]; near?: boolean; small?: boolean }) {
+  const budget = (r: BuyerRequest) => (r.budget === null ? 'Budget open' : `Up to ${money(r.budget, r.currency)}`);
+  if (small) {
+    return (
+      <ul className="wants-small">
+        {items.map((r) => (
+          <li key={r.id} data-tone={wantTone(r.category)}><h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3><p><strong>{budget(r)}</strong></p><p className="quiet">{r.buyer.name} · {r.area || r.city}</p></li>
+        ))}
+      </ul>
+    );
+  }
   return (
-    <ul className="requests">
+    <ul className="wants">
       {items.map((r) => (
-        <li key={r.id}>
-          <span className="request-icon"><KindArt kind={r.category} /></span>
-          <div>
-            <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
-            <p className="quiet"><PersonName person={r.buyer} /> in {placeText(r, !near)}, {timeAgo(r.created_at)}</p>
+        <li key={r.id} data-tone={wantTone(r.category)}>
+          <p className="ask-top"><span className="ask-mark">{r.status === 'open' ? 'Request' : r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</span><strong>{budget(r)}</strong></p>
+          <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
+          {r.details && <p className="wants-details">{r.details}</p>}
+          <div className="wants-foot">
+            <Avatar person={r.buyer} size="s" />
+            <p><strong>{r.buyer.name}</strong> <span className="quiet">· {near ? r.area || r.city : placeText(r)} · <time dateTime={r.created_at} suppressHydrationWarning>{timeShort(r.created_at)}</time></span></p>
+            {r.status === 'open' && <MessageSheet to={r.buyer} request={r} label="I can help" />}
           </div>
-          <p className="price">{r.budget === null ? 'Budget open' : `Up to ${money(r.budget, r.currency)}`}</p>
-          {r.status !== 'open' && <span className="tag tag-off">{r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</span>}
         </li>
       ))}
     </ul>

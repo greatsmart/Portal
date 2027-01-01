@@ -1,4 +1,4 @@
-import type { Category, Condition, PriceUnit } from './catalog';
+import type { Category, Condition, Group, PriceUnit } from './catalog';
 
 export type Person = { id: string; handle: string; name: string; is_checked: boolean; avatar: string | null };
 export type Profile = Person & {
@@ -26,7 +26,7 @@ export type BuyerRequest = RequestBrief & {
 export type Post = {
   id: string; kind: 'update' | 'listing' | 'request'; body: string; photos: string[];
   status: 'live' | 'done' | 'hidden'; likes: number; comments: number; created_at: string;
-  author: Person & { has_phone: boolean }; listing: ListingBrief | null; request: RequestBrief | null;
+  author: Person & { has_phone: boolean; reply_minutes: number | null }; listing: ListingBrief | null; request: RequestBrief | null;
   liked: boolean; saved: boolean;
   /** A post with a video is a reel. Its `tagged` listing is what the video shows. */
   video: string | null; poster: string | null; tagged: ListingBrief | null;
@@ -40,7 +40,11 @@ export type Alert = {
   post: Pick<Post, 'id' | 'kind' | 'body'> & { listing: { id: string; title: string } | null; request: { id: string; title: string } | null } | null;
   comment: { body: string } | null; deal?: Pick<Deal, 'id' | 'title' | 'status'> | null;
 };
-export type FeedFilter = { following?: boolean; saved?: boolean; author?: string; reels?: boolean; topic?: string };
+export type FeedFilter = { following?: boolean; saved?: boolean; author?: string; reels?: boolean; topic?: string; kind?: FeedKind; place?: Place };
+/** The chips above the feed. */
+export type FeedKind = Group | 'campus';
+/** Where somebody is looking. Everything empty means everywhere. */
+export type Place = { country?: string; city?: string; area?: string };
 export type FeedPage = { items: Post[]; more: boolean };
 export type Review = { id: string; rating: number; body: string; created_at: string; author: Person };
 export type Rating = { average: number; total: number };

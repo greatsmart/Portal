@@ -13,7 +13,7 @@ export default function Ready() {
       <section className="section spaced">
         <h2>What should we build next?</h2>
         <p>None of these exist yet. Tap one to say what you think.</p>
-        <div className="hero-do"><DoorButton door="pay" /><DoorButton door="app" /></div>
+        <div className="deal-do"><DoorButton door="pay" /><DoorButton door="app" /></div>
       </section>
       <p><Link href="/">Look around the preview</Link></p>
     </div>

@@ -2,7 +2,11 @@ import { photoUrl } from '@/lib/supabase/config';
 import type { Person } from '@/lib/types';
 import { Icon } from './icons';
 
-export const Checked = () => <span className="checked"><Icon name="check" size={13} />Checked</span>;
+export const Checked = () => (
+  <span className="checked">
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 1.500 3.500 4.800v6.400c0 5.300 3.500 9.300 8.500 11.300 5-2 8.500-6 8.500-11.300V4.800z" /><path className="checked-tick" d="m8 11.800 2.900 2.900L16.200 9" /></svg>Checked
+  </span>
+);
 
 export const PersonName = ({ person }: { person: Person }) => (
   <span className="person">{person.name}{person.is_checked && <Checked />}</span>

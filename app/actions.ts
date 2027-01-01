@@ -1,5 +1,6 @@
 'use server';
 
+import { PLACE, isFeedKind, toPlaceChoice, writePlace } from '@/lib/where';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
@@ -495,7 +496,7 @@ export async function setFollow(seller_id: string, on: boolean): Promise<FormSta
 }
 
 export const moreFeed = async (filter: FeedFilter, before: string): Promise<FeedPage> =>
-  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), reels: Boolean(filter.reels), topic: toTopic(filter.topic), author: filter.author && isId(filter.author) ? filter.author : undefined }, new Date(before).toISOString());
+  getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), reels: Boolean(filter.reels), topic: toTopic(filter.topic), kind: isFeedKind(filter.kind) ? filter.kind : undefined, place: toPlaceChoice(filter.place), author: filter.author && isId(filter.author) ? filter.author : undefined }, new Date(before).toISOString());
 export const loadComments = async (post: string): Promise<Comment[]> => getComments(post);
 
 export async function addComment(post_id: string, input: string, key: string): Promise<{ error?: string; id?: string }> {
@@ -755,6 +756,12 @@ export async function changeMenuItem(_: FormState, form: FormData): Promise<Form
 // Cookie choice, surveys and plans ---------------------------------------------------------------
 
 /** Remembers the answer for six months. Saying no also removes the counting cookie. */
+/** Remembers where somebody is looking. Nothing chosen means everywhere. */
+export async function choosePlace(form: FormData) {
+  const place = toPlaceChoice({ country: form.get('country'), city: form.get('city'), area: form.get('area') }) ?? {};
+  (await cookies()).set(PLACE, writePlace(place), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 365 });
+}
+
 export async function chooseCookies(yes: boolean) {
   const store = await cookies();
   const shape = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 182 } as const;

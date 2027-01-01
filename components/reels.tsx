@@ -3,12 +3,15 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { moreFeed } from '@/app/actions';
-import { count, priceText } from '@/lib/catalog';
+import { count, timeShort } from '@/lib/catalog';
 import { photoUrl, videoUrl } from '@/lib/supabase/config';
 import type { FeedFilter, FeedPage, Reel } from '@/lib/types';
 import { Comments } from './comments';
-import { Icon, KindArt } from './icons';
-import { Avatar } from './person';
+import { Icon } from './icons';
+import { MessageSheet } from './message';
+import { Avatar, Checked } from './person';
+import { PapersSeen } from './post-card';
+import { Price } from './price';
 import { usePlayback } from './playback';
 import { FollowButton, SaveButton, ShareButton, useLike } from './reactions';
 import { Rich } from './rich';
@@ -131,32 +134,28 @@ function ReelView({ reel, on, near, follows }: { reel: Reel; on: boolean; near: 
         </button>
 
         <div className="reel-words">
-          <p className="reel-by"><Link href={`/u/${author.handle}`}>@{author.handle}</Link>{author.is_checked && <span className="reel-checked"><Icon name="check" size={12} /><span className="sr">Checked</span></span>}</p>
+          {tagged && <Link className="reel-price" href={`/listing/${tagged.id}`}><strong><Price of={tagged} /></strong><span>{tagged.title}</span><Icon name="right" size={16} /></Link>}
+          {(author.is_checked || tagged?.papers_checked) && <div className="reel-marks">{author.is_checked && <Checked />}{tagged?.papers_checked && <PapersSeen />}</div>}
+          <div className="reel-by">
+            <Link href={`/u/${author.handle}`} tabIndex={-1} aria-hidden="true"><Avatar person={author} size="s" /></Link>
+            <p><Link href={`/u/${author.handle}`}>{author.name}</Link><small>{tagged && `${tagged.area || tagged.city} · `}<time dateTime={reel.created_at} suppressHydrationWarning>{timeShort(reel.created_at)}</time></small></p>
+            <FollowButton person={author} follows={follows} className="reel-follow" />
+          </div>
           {reel.body && (
             <p className="reel-caption" data-whole={whole || undefined}>
               <Rich>{reel.body}</Rich>
               {!whole && reel.body.length > 90 && <button type="button" onClick={() => setWhole(true)}>more</button>}
             </p>
           )}
-          {tagged && (
-            <Link className="reel-listing" href={`/listing/${tagged.id}`}>
-              {tagged.photos[0] ? <img src={photoUrl(tagged.photos[0])} alt="" /> : <span className="art-thumb"><KindArt kind={tagged.category} /></span>}
-              <span><strong>{priceText(tagged.price, tagged.price_unit, tagged.currency)}</strong>{tagged.title}</span>
-              <Icon name="right" size={18} />
-            </Link>
-          )}
-          {tagged && <TakeOrRun post={reel} />}
+          <MessageSheet to={author} listing={tagged ?? undefined} phone={Boolean(tagged) && author.has_phone} label={tagged ? 'Message seller' : 'Message'} className="button button-wide" />
         </div>
         <i className="reel-bar" aria-hidden="true"><b ref={bar} /></i>
       </div>
 
       <div className="reel-acts">
-        <div className="reel-who">
-          <Link href={`/u/${author.handle}`}><Avatar person={author} /><span className="sr">{author.name}</span></Link>
-          <FollowButton person={author} follows={follows} className="reel-follow" />
-        </div>
-        <button type="button" className="act-like" aria-pressed={like.on} onClick={() => void like.set(!like.on)}><Icon name="heart" fill size={30} /><span className="sr">Like, </span>{count(likes)}</button>
+        <button type="button" className="act-like" aria-pressed={like.on} onClick={() => void like.set(!like.on)}><Icon name="heart" fill={like.on} size={30} /><span className="sr">Like, </span>{count(likes)}</button>
         <Sheet className="" title="Comments" button={<><Icon name="comment" size={30} /><span className="sr">Comments, </span>{count(reel.comments)}</>}>
+          {tagged && <TakeOrRun post={reel} />}
           <Comments postId={reel.id} owner={author.id} />
         </Sheet>
         <SaveButton postId={reel.id} saved={reel.saved} />

@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { AREAS } from '@/lib/catalog';
+import { MoneyInput } from './money-input';
 import { CITIES, COUNTRIES, CURRENCIES, cityKey, countryName, currencyOf } from '@/lib/places';
 
 type Value = { country?: string | null; city?: string; area?: string; currency?: string };
@@ -53,7 +54,7 @@ export function PlaceAndPrice({ value = {}, price, label, hint, name = 'price', 
     <>
       <PlaceFields value={value} onCountry={(code) => setCurrency(currencyOf(code))} />
       <div className="pair pair-price">
-        <label className="field"><span className="label">{label}</span><input name={name} inputMode="numeric" placeholder={hint} defaultValue={price ?? ''} /></label>
+        <label className="field"><span className="label">{label}</span><MoneyInput name={name} placeholder={hint} value={price} /></label>
         <label className="field"><span className="label">Currency</span><CurrencySelect key={currency} value={currency} /></label>
         {unit}
       </div>

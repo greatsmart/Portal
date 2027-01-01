@@ -15,6 +15,8 @@ export default function Cookies() {
         <tbody>
           <tr><th scope="row">sb-…-auth-token</th><td>Keeps you signed in. Scripts can’t read it.</td><td>30 days after your last visit</td></tr>
           <tr><th scope="row">portal_look</th><td>Remembers dark mode and text size, only if you change them</td><td>1 year</td></tr>
+          <tr><th scope="row">portal_place</th><td>Remembers the place you chose to look in, only if you change it</td><td>1 year</td></tr>
+          <tr><th scope="row">portal_preview</th><td>Keeps the preview message closed after you close it</td><td>Until you close the browser</td></tr>
           <tr><th scope="row">portal_choice</th><td>Remembers whether you tapped Accept or Reject</td><td>6 months</td></tr>
         </tbody>
       </table></div>

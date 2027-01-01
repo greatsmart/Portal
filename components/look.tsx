@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Icon } from './icons';
+import { say } from './viewer';
 import { LOOK, readLook, type Look } from '@/lib/look';
 
 const saved = () => readLook(document.cookie.split('; ').find((c) => c.startsWith(`${LOOK}=`))?.slice(LOOK.length + 1));
@@ -21,7 +23,7 @@ const THEMES = { auto: 'Same as my device', light: 'Light', dark: 'Dark' } as co
 const SIZES = { normal: 'Normal', large: 'Large', huge: 'Very large' } as const;
 
 /** Dark mode and text size. The change shows at once. */
-export function LookSwitch({ compact = false }: { compact?: boolean }) {
+export function LookSwitch() {
   const [look, setLook] = useState<Look>({ theme: 'auto', text: 'normal' });
   useEffect(() => {
     const read = () => setLook(saved());
@@ -31,14 +33,19 @@ export function LookSwitch({ compact = false }: { compact?: boolean }) {
   }, []);
   const group = <K extends keyof Look>(name: K, title: string, options: Record<Look[K], string>) => (
     <fieldset>
-      <legend className={compact ? 'sr' : 'label'}>{title}</legend>
+      <legend className="label">{title}</legend>
       <div className="seg">
         {(Object.entries(options) as [Look[K], string][]).map(([value, label]) => (
-          <label key={value}><input type="radio" name={`${compact ? 'menu-' : ''}${name}`} checked={look[name] === value} onChange={() => wear({ ...look, [name]: value })} />
-            <span>{compact && name === 'theme' && value === 'auto' ? 'Auto' : label}</span></label>
+          <label key={value}><input type="radio" name={name} checked={look[name] === value} onChange={() => wear({ ...look, [name]: value })} />
+            <span>{label}</span></label>
         ))}
       </div>
     </fieldset>
   );
-  return <div className={compact ? 'look look-small' : 'look stack'}>{group('theme', 'Colours', THEMES)}{!compact && group('text', 'Text size', SIZES)}</div>;
+  return <div className="look stack">{group('theme', 'Colours', THEMES)}{group('text', 'Text size', SIZES)}</div>;
 }
+
+/** One tap between light and dark. */
+export const ThemeButton = () => (
+  <button type="button" className="round" onClick={() => say(flipTheme() ? 'Dark mode is on.' : 'Dark mode is off.')}><Icon name="moon" /><span className="sr">Switch light or dark</span></button>
+);

@@ -39,13 +39,15 @@ export const samplePeople = [homes, cars, cooling, build, motors, gadgets, amara
 export const SAMPLE_ME = ada.id;
 export const sampleFollows = [homes.id, cooling.id];
 
+/** The listings the made-up member has saved. */
+const SAVED = [1, 2, 13];
 const listing = (
   n: number, seller: Profile, category: Listing['category'], title: string, price: number | null, price_unit: Listing['price_unit'],
   area: string, hours: number, photos: string[], description: string, facts: Partial<Facts & Pick<Listing, 'country' | 'city' | 'currency' | 'remote'>> = {}, papers_checked = false,
 ): Listing => ({
   id: id(100 + n), seller_id: seller.id, seller, category, title, description, price, price_unit, area, photos,
   country: 'NG', city: 'Port Harcourt', currency: 'NGN', remote: false, beds: null, baths: null, seats: null, condition: null, ...facts,
-  status: 'active', papers_checked, created_at: hoursAgo(hours), post: { id: id(400 + n) }, saved: n === 2,
+  status: 'active', papers_checked, created_at: hoursAgo(hours), post: { id: id(400 + n) }, saved: SAVED.includes(n),
 });
 
 export const sampleListings: Listing[] = [
@@ -150,7 +152,7 @@ const wanted = ({ id: key, category, title, details, budget, currency, area, cit
 
 const post = (key: string, author: Profile, likes: number, created_at: string, rest: Partial<Post>): Post => ({
   id: key, kind: 'update', body: '', photos: [], status: 'live', likes, comments: sampleComments[key]?.length ?? 0, created_at, author,
-  listing: null, request: null, liked: key === id(603), saved: key === id(402),
+  listing: null, request: null, liked: key === id(603), saved: SAVED.some((n) => key === id(400 + n)),
   video: null, poster: null, tagged: null, takes: 0, runs: 0, vote: null, ...rest,
 });
 const listingLikes = [64, 38, 12, 27, 9, 21, 93, 16, 30, 47, 71, 35, 88, 52, 41, 29, 17, 44, 23, 36];
@@ -169,19 +171,19 @@ export const samplePosts: Post[] = [
   post(id(617), cooling, 2466, hoursAgo(33), reel('cold-wall', 'NEPA bill, please look away 🥶 #ac', 3)),
   post(id(601), motors, 118, hoursAgo(1.9), {
     photos: pic('flood'),
-    body: 'If your car has been sitting in flood water, don’t start it. Water inside the engine bends the rods in seconds, and that is a new engine. Tow it in and let us drain it first.',
+    body: 'If your car has been sitting in flood water, don’t start it. Water inside the engine bends the rods in seconds, and that is a new engine. Tow it in and let us drain it first. #tip',
   }),
   post(id(602), build, 46, hoursAgo(7), {
     photos: pic('tiling'), body: 'Day two in Rumuigbo. The floor is level, the spacers are in, and grouting is tomorrow morning.',
   }),
   post(id(603), cooling, 72, hoursAgo(14), {
-    photos: pic('outdoor-units'), body: 'Somebody’s full-time job is keeping this wall cold. Service your AC every three months and it will never trouble you like this.',
+    photos: pic('outdoor-units'), body: 'Somebody’s full-time job is keeping this wall cold. Service your AC every three months and it will never trouble you like this. #tip',
   }),
   post(id(604), cars, 55, hoursAgo(36), {
     photos: pic('jeep'), body: 'Rain or no rain, the airport run left on time. December bookings are nearly full, so write to us early.',
   }),
   post(id(605), ada, 19, hoursAgo(41), {
-    body: 'Three viewings this week. My tip: go in the evening too. That is when you find out about the light, the noise and the parking.',
+    body: 'Three viewings this week. My tip: go in the evening too. That is when you find out about the light, the noise and the parking. #tip',
   }),
   ...sampleListings.map((l, i) => post(l.post!.id, samplePeople.find((p) => p.id === l.seller_id)!, listingLikes[i], l.created_at, { kind: 'listing', listing: brief(l) })),
   ...sampleRequests.map((r, i) => post(r.post!.id, samplePeople.find((p) => p.id === r.buyer_id)!, requestLikes[i], r.created_at, { kind: 'request', request: wanted(r) })),

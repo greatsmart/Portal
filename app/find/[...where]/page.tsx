@@ -36,22 +36,20 @@ export default async function FindPage({ params }: PageProps<'/find/[...where]'>
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
-      <section className="band">
-        <div className="wrap find-top">
+      <div className="wrap page">
+        <nav className="trail" aria-label="You are here"><Link href="/find">Find</Link>{area && <Link href={findPath(kind)}>{name}</Link>}</nav>
+        <div className="find-top">
           <span className="kind-icon"><KindArt kind={kind} /></span>
           <div>
-            <nav className="trail" aria-label="You are here"><Link href="/find">Find</Link>{area && <Link href={findPath(kind)}>{name}</Link>}</nav>
             <h1>{name} in {place}</h1>
-            <p>{lead}</p>
-            <p className="hero-do">
-              <Link className="button button-lime button-win" href="/requests/new"><Win win="Let them come to me">Say what you need</Win></Link>
-              <Link className="button button-ghost" href="/sell">Offer yours, free</Link>
+            <p className="quiet">{lead}</p>
+            <p className="deal-do">
+              <Link className="button button-win" href="/requests/new"><Win win="Let them come to me">Say what you need</Win></Link>
+              <Link className="button button-quiet" href="/sell">Offer yours, free</Link>
             </p>
           </div>
         </div>
-      </section>
-      <div className="wrap page">
-        <section>
+        <section className="section">
           <div className="section-head"><h2>On offer {online ? 'now' : `in ${area ?? 'Port Harcourt'} now`}</h2><Link href={`/browse?category=${kind}&country=NG&city=Port+Harcourt${area ? `&area=${encodeURIComponent(area)}` : ''}`}>Search with filters</Link></div>
           {listings.items.length ? <ListingGrid items={listings.items} near /> : (
             <div className="empty"><p>Nobody has posted {area ? `in ${area}` : 'here'} yet. Say what you need and sellers can message you.</p><Link className="button" href="/requests/new">Post a request</Link></div>
