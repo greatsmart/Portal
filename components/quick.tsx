@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as Key } from 'react';
 import { ACTIONS, EXPLORE, HELP, MINE, type Place } from '@/lib/menu';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindArt } from './icons';
 import { flipTheme } from './look';
 import { say } from './viewer';
 
@@ -78,7 +78,7 @@ export function Quick({ navon, member }: { navon: boolean; member: boolean }) {
             <ul id="quick-list" role="listbox" aria-label="Results" ref={list}>
               {found.map((item, i) => (
                 <li key={`${item.group}${item.href}`} id={`quick-${i}`} role="option" aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => go(item)}>
-                  {item.kind ? <span className={`menu-icon art-${item.kind}`}><KindIcon category={item.kind} size={20} /></span> : <span className="menu-icon"><Icon name={item.icon ?? 'right'} size={20} /></span>}
+                  {item.kind ? <span className={`menu-icon art-${item.kind}`}><KindArt kind={item.kind} /></span> : <span className="menu-icon"><Icon name={item.icon ?? 'right'} size={20} /></span>}
                   <span>{item.name}</span><small>{item.group}</small>
                 </li>
               ))}

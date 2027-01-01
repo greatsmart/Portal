@@ -5,13 +5,13 @@ import { CATEGORIES, factsText, priceText, timeAgo, type Category } from '@/lib/
 import { money, placeText } from '@/lib/places';
 import { photoUrl } from '@/lib/supabase/config';
 import type { BuyerRequest, Listing } from '@/lib/types';
-import { Icon, KindIcon, factIcon } from './icons';
+import { Icon, KindArt, factIcon } from './icons';
 import { Avatar, Checked, PersonName } from './person';
 import { SaveButton } from './reactions';
 
 /** Stands in for a photo when a listing has none. */
-export const Art = ({ category, size = 72 }: { category: Category; size?: number }) => (
-  <div className={`art art-${category}`} aria-hidden="true"><KindIcon category={category} size={size} /></div>
+export const Art = ({ category }: { category: Category }) => (
+  <div className={`art art-${category}`} aria-hidden="true"><KindArt kind={category} wide={12} /></div>
 );
 
 /** `near` leaves out the country, for lists where every place is in the same one. */
@@ -59,7 +59,7 @@ export function RequestList({ items, near = false }: { items: BuyerRequest[]; ne
     <ul className="requests">
       {items.map((r) => (
         <li key={r.id}>
-          <span className={`request-icon art-${r.category}`}><KindIcon category={r.category} size={26} /></span>
+          <span className={`request-icon art-${r.category}`}><KindArt kind={r.category} /></span>
           <div>
             <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
             <p className="quiet"><PersonName person={r.buyer} /> in {placeText(r, !near)}, {timeAgo(r.created_at)}</p>

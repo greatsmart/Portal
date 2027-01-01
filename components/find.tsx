@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindArt } from './icons';
 
 const PLACES = [
   ['/browse?group=homes', 'homes_rent', 'Homes'], ['/browse?group=cars', 'car_hire', 'Cars'], ['/browse?group=gadgets', 'gadgets', 'Gadgets'],
-  ['/browse?group=services', 'home_repair', 'Services'], ['/campus', 'roommates', 'Campus'],
+  ['/browse?group=services', 'home_repair', 'Services'], ['/campus', 'campus', 'Campus'],
 ] as const;
 
 /** The quickest way in: type it, or tap a kind. */
@@ -15,7 +15,7 @@ export const Find = () => (
       <button className="button">Search</button>
     </form>
     <nav aria-label="Main kinds">
-      {PLACES.map(([href, kind, name]) => <Link key={href} href={href}><span className={`kind-icon art-${kind}`}><KindIcon category={kind} /></span>{name}</Link>)}
+      {PLACES.map(([href, kind, name]) => <Link key={href} href={href}><span className={`kind-icon art-${kind}`}><KindArt kind={kind} /></span>{name}</Link>)}
     </nav>
   </div>
 );

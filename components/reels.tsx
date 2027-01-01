@@ -7,7 +7,7 @@ import { count, priceText } from '@/lib/catalog';
 import { photoUrl, videoUrl } from '@/lib/supabase/config';
 import type { FeedFilter, FeedPage, Reel } from '@/lib/types';
 import { Comments } from './comments';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindArt } from './icons';
 import { Avatar } from './person';
 import { usePlayback } from './playback';
 import { FollowButton, SaveButton, ShareButton, useLike } from './reactions';
@@ -140,7 +140,7 @@ function ReelView({ reel, on, near, follows }: { reel: Reel; on: boolean; near: 
           )}
           {tagged && (
             <Link className="reel-listing" href={`/listing/${tagged.id}`}>
-              {tagged.photos[0] ? <img src={photoUrl(tagged.photos[0])} alt="" /> : <span className={`art-${tagged.category}`}><KindIcon category={tagged.category} size={24} /></span>}
+              {tagged.photos[0] ? <img src={photoUrl(tagged.photos[0])} alt="" /> : <span className={`art-${tagged.category}`}><KindArt kind={tagged.category} /></span>}
               <span><strong>{priceText(tagged.price, tagged.price_unit, tagged.currency)}</strong>{tagged.title}</span>
               <Icon name="right" size={18} />
             </Link>

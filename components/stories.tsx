@@ -6,7 +6,7 @@ import { placeText } from '@/lib/places';
 import { CATEGORIES, postPath, priceText, timeAgo } from '@/lib/catalog';
 import { photoUrl } from '@/lib/supabase/config';
 import type { Person, Post } from '@/lib/types';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindArt } from './icons';
 import { Avatar } from './person';
 
 export type LiveNow = { id: string; host: Person };
@@ -70,7 +70,7 @@ export function Stories({ stories, live }: { stories: Story[]; live: LiveNow[] }
             </header>
             {photo
               ? <img key={post.id} src={photoUrl(photo)} alt={post.listing?.title ?? `Photo from ${story.author.name}`} />
-              : <div className={`viewer-art art-${post.listing?.category ?? 'homes_rent'}`}>{post.listing ? <KindIcon category={post.listing.category} size={150} /> : <p>{post.body}</p>}</div>}
+              : <div className={`viewer-art art-${post.listing?.category ?? 'homes_rent'}`}>{post.listing ? <KindArt kind={post.listing.category} wide={16} /> : <p>{post.body}</p>}</div>}
             <button type="button" className="viewer-back" onClick={() => step(-1)}><span className="sr">Previous</span></button>
             <button type="button" className="viewer-next" onClick={() => step(1)}><span className="sr">Next</span></button>
             <footer>

@@ -1,15 +1,15 @@
-import type { IconName } from '@/components/icons';
+import type { ArtKind, IconName } from '@/components/icons';
 import type { Category } from './catalog';
 
 /** Everything a visitor can go to, in groups. The menu, the quick menu and the foot of the page all read this. */
-export type Place = { href: string; name: string; icon?: IconName; kind?: Category; navon?: true };
+export type Place = { href: string; name: string; icon?: IconName; kind?: ArtKind; navon?: true };
 const kind = (key: Category, name: string): Place => ({ href: `/browse?category=${key}`, name, kind: key });
 
 export const EXPLORE: { name: string; items: Place[] }[] = [
-  { name: 'Homes', items: [kind('homes_rent', 'Homes to rent'), kind('roommates', 'Roommates'), kind('homes_sale', 'Homes for sale'), kind('land', 'Land'), { href: '/campus', name: 'Near my campus', icon: 'school' }] },
+  { name: 'Homes', items: [kind('homes_rent', 'Homes to rent'), kind('roommates', 'Roommates'), kind('homes_sale', 'Homes for sale'), kind('land', 'Land'), { href: '/campus', name: 'Near my campus', kind: 'campus' }] },
   { name: 'Cars and gadgets', items: [kind('car_hire', 'Car hire'), kind('car_repair', 'Car repairs'), kind('gadgets', 'Gadgets'), kind('gadget_repair', 'Gadget repairs')] },
   { name: 'People who can help', items: [kind('home_repair', 'Home repairs'), kind('ac_equipment', 'AC and equipment'), kind('beauty', 'Beauty and photos'), kind('tutors', 'Tutors'), kind('online_services', 'Online services')] },
-  { name: 'More ways in', items: [{ href: '/requests', name: 'What people want', icon: 'ask' }, { href: '/navon', name: 'Ask Navon', icon: 'spark', navon: true }, { href: '/live', name: 'Live', icon: 'live' }, { href: '/browse', name: 'See everything', icon: 'search' }] },
+  { name: 'More ways in', items: [{ href: '/requests', name: 'What people want', kind: 'requests' }, { href: '/navon', name: 'Ask Navon', icon: 'spark', navon: true }, { href: '/live', name: 'Live', icon: 'live' }, { href: '/browse', name: 'See everything', kind: 'everything' }] },
 ];
 export const ACTIONS: Place[] = [
   { href: '/sell', name: 'Post a listing', icon: 'tag' }, { href: '/requests/new', name: 'Post a request', icon: 'ask' }, { href: '/post/new', name: 'Post a reel or update', icon: 'reels' },

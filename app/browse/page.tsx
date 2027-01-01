@@ -5,7 +5,7 @@ import { CategorySelect } from '@/components/fields';
 import { ActionForm, Submit } from '@/components/form';
 import { PlaceFields } from '@/components/place';
 import { Sheet } from '@/components/sheet';
-import { Icon, KindIcon } from '@/components/icons';
+import { Icon, KindArt } from '@/components/icons';
 import { Avatar, PersonName } from '@/components/person';
 import { ListingGrid, Pager } from '@/components/posts';
 import { CATEGORIES, CATEGORY_KEYS, GROUPS, isCategory, isGroup, plural, toAmount } from '@/lib/catalog';
@@ -65,7 +65,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
         <nav className="kinds" aria-label="Categories">
           {(inGroup ? GROUPS[inGroup].categories : CATEGORY_KEYS).map((key) => (
             <Link key={key} href={kindLink(category === key ? undefined : key)} aria-current={category === key ? 'page' : undefined}>
-              <span className={`kind-icon art-${key}`}><KindIcon category={key} /></span>{CATEGORIES[key].name}
+              <span className={`kind-icon art-${key}`}><KindArt kind={key} /></span>{CATEGORIES[key].name}
             </Link>
           ))}
         </nav>

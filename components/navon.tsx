@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { askNavon, type Said } from '@/app/navon/actions';
-import { KindIcon } from './icons';
+import { KindArt } from './icons';
 
 type Answer = Exclude<Said, { error: string }>;
 type Line = { who: 'you' | 'navon' } & Answer;
@@ -45,7 +45,7 @@ export function Navon({ training }: { training: boolean }) {
                 <p className="quiet">{l.found.length ? (l.close ? 'Nothing matched every word. Close to it:' : 'On Portal now:') : 'Nothing on Portal matches yet:'} {l.looked}</p>
                 <ul>{l.found.map((f) => (
                   <li key={f.id}><Link href={`/listing/${f.id}`}>
-                    {f.photo ? <img src={f.photo} alt="" loading="lazy" /> : <span className={`navon-art art-${f.category}`}><KindIcon category={f.category} /></span>}
+                    {f.photo ? <img src={f.photo} alt="" loading="lazy" /> : <span className={`navon-art art-${f.category}`}><KindArt kind={f.category} /></span>}
                     <span><strong>{f.title}</strong><span>{f.price}</span><span className="quiet">{f.about}</span></span>
                   </Link></li>
                 ))}</ul>

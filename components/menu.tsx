@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { EXPLORE, MINE, type Place } from '@/lib/menu';
 import type { Person } from '@/lib/types';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindArt } from './icons';
 import { LookSwitch } from './look';
 import { Avatar } from './person';
 
 const PlaceIcon = ({ place }: { place: Place }) => (place.kind
-  ? <span className={`menu-icon art-${place.kind}`}><KindIcon category={place.kind} size={20} /></span>
+  ? <span className={`menu-icon art-${place.kind}`}><KindArt kind={place.kind} /></span>
   : <span className="menu-icon"><Icon name={place.icon ?? 'right'} size={20} /></span>);
 
 export const PlaceList = ({ items, here }: { items: Place[]; here?: string }) => (

@@ -53,7 +53,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
     <div className="two">
       <article>
         <ViewTransition name={`photo-${listing.id}`} share="photo" default="none"><div className="hero-photo">
-          {listing.photos.length ? <Gallery photos={listing.photos} alt={listing.title} first /> : <Art category={listing.category} size={150} />}
+          {listing.photos.length ? <Gallery photos={listing.photos} alt={listing.title} first /> : <Art category={listing.category} />}
         </div></ViewTransition>
         {post && (
           <PostActions post={post} title={listing.title}>

@@ -80,6 +80,12 @@ export const KindIcon = ({ category, size = 28 }: { category: Category; size?: n
   </svg>
 );
 
+/** The 3D picture of a kind, for anywhere bigger than a line of text. `wide` is how wide it shows, in rem. */
+export type ArtKind = Category | 'campus' | 'requests' | 'everything';
+export const KindArt = ({ kind, wide = 5 }: { kind: ArtKind; wide?: number }) => (
+  <img className="kind-art" src={`/kinds/${kind}-160.webp`} srcSet={`/kinds/${kind}-160.webp 160w, /kinds/${kind}-480.webp 480w`} sizes={`${wide}rem`} width={160} height={160} alt="" loading="lazy" decoding="async" />
+);
+
 /** The picture that goes with a fact such as “3 bedrooms”. */
 export const factIcon = (fact: string) =>
   /bedroom/.test(fact) ? 'bed' : /bathroom/.test(fact) ? 'bath' : /seat/.test(fact) ? 'seat' : 'tag';

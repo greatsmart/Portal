@@ -7,7 +7,7 @@ import { DAILY_POINTS, GIFTS, type Gift } from '@/lib/gifts';
 import type { LiveRoom, Said } from '@/lib/live';
 import { photoUrl } from '@/lib/supabase/config';
 import type { Person } from '@/lib/types';
-import { Icon, KindIcon } from './icons';
+import { Icon, KindArt } from './icons';
 import { Avatar } from './person';
 import { FollowButton, ShareButton } from './reactions';
 import { Rich } from './rich';
@@ -119,7 +119,7 @@ export function LiveRoomView({ room, follows }: { room: LiveRoom; follows: boole
           </ol>
           {pinned && (
             <Link className="reel-listing" href={`/listing/${pinned.id}`}>
-              {pinned.photos[0] ? <img src={photoUrl(pinned.photos[0])} alt="" /> : <span className={`art-${pinned.category}`}><KindIcon category={pinned.category} size={24} /></span>}
+              {pinned.photos[0] ? <img src={photoUrl(pinned.photos[0])} alt="" /> : <span className={`art-${pinned.category}`}><KindArt kind={pinned.category} /></span>}
               <span><strong>{priceText(pinned.price, pinned.price_unit, pinned.currency)}</strong>{pinned.title}</span><Icon name="right" size={18} />
             </Link>
           )}
