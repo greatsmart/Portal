@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Clip } from '@/components/clip';
 import { Feed } from '@/components/feed';
+import { Win } from '@/components/form';
 import { Find } from '@/components/find';
 import { HeroSearch } from '@/components/hero-search';
 import { Icon, KindIcon } from '@/components/icons';
@@ -44,8 +45,8 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
               <p>Find homes, cars, gadgets and people who do good work, then message them directly.</p>
               <Find />
               <p className="hero-do">
-                <Link className="button button-lime" href="/reels"><Icon name="play" fill size={20} />Watch reels</Link>
-                <Link className="button button-ghost" href="/browse">Explore everything</Link>
+                <Link className="button button-lime button-win" href="/browse"><Win win="Find your next one">Explore Portal</Win></Link>
+                <Link className="button button-ghost" href="/reels"><Icon name="play" fill size={20} />Watch reels</Link>
               </p>
             </div>
             {reels.items.length > 0 && (
@@ -87,6 +88,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
             <Link href="/" scroll={false} aria-current={following ? undefined : 'page'}>Latest</Link>
             <Link href="/?feed=following" scroll={false} aria-current={following ? 'page' : undefined}>Following</Link>
           </nav>
+          <h2 className="sr">{following ? 'From people you follow' : 'Latest posts'}</h2>
           {start.items.length ? <Feed key={String(following)} start={start} filter={{ following }} /> : (
             <div className="empty">
               <p>{following ? 'Follow a few people and their posts will show up here.' : 'Nothing here yet. Be the first to post.'}</p>
@@ -96,6 +98,13 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
         </div>
 
         <aside className="rail" aria-label="More on Portal">
+          {!isLive && (
+            <section className="box ready-card">
+              <h2>Would you use Portal?</h2>
+              <p>It hasn’t opened yet. Four taps, no name needed.</p>
+              <Link className="button button-win" href="/ready"><Win win="Be counted">I’m ready</Win></Link>
+            </section>
+          )}
           <section className="earn">
             <h2>In school in Port Harcourt?</h2>
             <p>Rooms, lodges and flatmates near your campus.</p>

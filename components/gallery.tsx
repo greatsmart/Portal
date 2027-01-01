@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { blur } from '@/lib/blur';
 import { photoUrl } from '@/lib/supabase/config';
 import { Icon } from './icons';
 
@@ -23,11 +24,11 @@ export function Gallery({ photos, alt, onOpen, onLove, first = false }: {
   }
   return (
     <div className="gallery">
-      <ul ref={strip} onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}>
+      <ul ref={strip} tabIndex={photos.length > 1 ? 0 : undefined} aria-label={photos.length > 1 ? `Photos of ${alt}` : undefined} onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}>
         {photos.map((path, i) => (
           <li key={path}>
             <img src={photoUrl(path)} alt={photos.length > 1 ? `${alt}, photo ${i + 1} of ${photos.length}` : alt}
-              loading={first && i === 0 ? 'eager' : 'lazy'} onClick={onLove ? tap : undefined} />
+              loading={first && i === 0 ? 'eager' : 'lazy'} fetchPriority={first && i === 0 ? 'high' : undefined} {...blur(path)} onClick={onLove ? tap : undefined} />
           </li>
         ))}
       </ul>

@@ -102,6 +102,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
             </form>
           </details>
           <div>
+            <h2 className="sr">Results</h2>
             <div className="results-bar">
               <p className="quiet">{currency ? `Only showing prices in ${currency}. ` : ''}{country && !remote ? 'Online services from other countries are included.' : ''}</p>
               {narrow && (person ? (
@@ -116,7 +117,7 @@ export default async function Browse({ searchParams }: PageProps<'/browse'>) {
                 </Sheet>
               ) : <Link className="button button-quiet button-small" href="/join">Join to save this search</Link>)}
             </div>
-            {items.length ? <ListingGrid items={items} near={Boolean(country)} /> : (
+            {items.length ? <ListingGrid items={items} near={Boolean(country)} morph /> : (
               <div className="empty">
                 <p>{where && !remote ? `Nothing here ${params.city ? `in ${params.city}` : `in ${country ? countryName(country) : where}`} yet. ` : 'No listings match yet. '}Save this search and we will tell you when something is posted, or look further away.</p>
                 <p className="empty-do">

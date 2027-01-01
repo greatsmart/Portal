@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ViewTransition } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { deleteListing, setListingStatus } from '@/app/actions';
@@ -13,6 +14,7 @@ import { Art, ListingGrid } from '@/components/posts';
 import { SplitRent } from '@/components/split';
 import { Visit } from '@/components/visit';
 import { FollowButton } from '@/components/reactions';
+import { DoorButton } from '@/components/survey';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
 import { CATEGORIES, canSplit, count, factsText, priceText, plural, replyText, timeAgo } from '@/lib/catalog';
 import { findListings, getComments, getListing, getPost, getRating, isTeam, relationTo } from '@/lib/data';
@@ -50,9 +52,9 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
     <Visit seller={listing.seller_id} listing={listing.id} />
     <div className="two">
       <article>
-        <div className="hero-photo">
+        <ViewTransition name={`photo-${listing.id}`} share="photo" default="none"><div className="hero-photo">
           {listing.photos.length ? <Gallery photos={listing.photos} alt={listing.title} first /> : <Art category={listing.category} size={150} />}
-        </div>
+        </div></ViewTransition>
         {post && (
           <PostActions post={post} title={listing.title}>
             <a className="act" href="#comments"><Icon name="comment" />{post.comments > 0 ? count(post.comments) : 'Comment'}</a>
@@ -120,6 +122,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
                 {seller.has_phone && <div className="phones"><PhoneButtons person={seller.id} name={seller.name} text={hello} /></div>}
               </div>
             )}
+            {listing.status === 'active' && !info.property && <DoorButton door="pay" className="link-button" />}
             <ReportBox kind="listing" target={listing.id} />
           </>
         )}

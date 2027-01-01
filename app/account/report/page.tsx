@@ -25,7 +25,7 @@ export default async function Report() {
   return (
     <div className="narrow page">
       <h1>Your week</h1>
-      <p className="lead">The last seven days. Only you can see this.</p>
+      <p className="lead">The last seven days. Only you can see this. Viewers are counted only when they allow it, so the real number is higher.</p>
       <ul className="tiles">{tiles.map(([name, n, was]) => <li key={name}><strong>{n}</strong><span>{name}</span><small>{change(n, was)}</small></li>)}</ul>
       {advice.length > 0 && <section className="section"><h2>What would help</h2><ul className="tips">{advice.map((tip) => <li key={tip}>{tip}</li>)}</ul></section>}
       <section className="section">

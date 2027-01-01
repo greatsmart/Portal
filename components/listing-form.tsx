@@ -13,7 +13,7 @@ export function ListingForm({ userId, listing, home: from }: { userId: string | 
   const [category, setCategory] = useState(listing?.category ?? '');
   const home = category === 'homes_rent' || category === 'homes_sale' || category === 'roommates';
   return (
-    <ActionForm action={saveListing} className="stack">
+    <ActionForm action={saveListing} className="stack" draft={listing ? `edit-${listing.id}` : 'sell'}>
       {listing && <input type="hidden" name="id" value={listing.id} />}
       <label className="field"><span className="label">What are you offering?</span><CategorySelect value={listing?.category} onPick={(value) => setCategory(isCategory(value) ? value : '')} /></label>
       <label className="field">
@@ -54,7 +54,7 @@ export function ListingForm({ userId, listing, home: from }: { userId: string | 
         <textarea name="description" rows={7} required minLength={20} maxLength={3000} defaultValue={listing?.description} />
       </label>
       <PhotoPicker userId={userId} initial={listing?.photos} hint="Up to 8. The first one is the cover. Listings with real photos stand out in the feed." />
-      <Submit>{listing ? 'Save changes' : 'Post listing'}</Submit>
+      {listing ? <Submit>Save changes</Submit> : <Submit win="Put it out there">Post listing</Submit>}
     </ActionForm>
   );
 }

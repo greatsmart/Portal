@@ -11,7 +11,7 @@ export function PostForm({ userId, listings }: { userId: string; listings: { id:
   const [text, setText] = useState('');
   const [video, setVideo] = useState(false);
   return (
-    <ActionForm action={savePost} className="stack">
+    <ActionForm action={savePost} className="stack" draft="post">
       <VideoPicker onChange={setVideo} />
       <label className="field">
         <span className="label">Say something about it</span>
@@ -26,7 +26,7 @@ export function PostForm({ userId, listings }: { userId: string; listings: { id:
           <select name="tagged" defaultValue=""><option value="">No listing</option>{listings.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</select>
         </label>
       )}
-      <Submit>{video ? 'Post reel' : 'Share post'}</Submit>
+      <Submit win="Show them">{video ? 'Post reel' : 'Share post'}</Submit>
     </ActionForm>
   );
 }

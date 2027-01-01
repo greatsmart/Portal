@@ -34,11 +34,11 @@ export async function signInDoor() {
   return (await (secret && visitor ? connect(secret, { 'sb-forwarded-for': visitor }) : db())).auth;
 }
 
-type Account = { id: string; ready: boolean; closed: boolean; phone: string | null; team: 'no' | 'needs_code' | 'yes' };
+type Account = { id: string; ready: boolean; closed: boolean; phone: string | null; team: 'no' | 'needs_code' | 'yes'; minor: boolean };
 
 /** The account behind this visit, even when its two-step code hasn't been entered yet. */
 export const myAccount = cache(async (): Promise<Account | null> => {
-  if (!isLive) return { id: SAMPLE_ME, ready: true, closed: false, phone: null, team: 'no' };
+  if (!isLive) return { id: SAMPLE_ME, ready: true, closed: false, phone: null, team: 'no', minor: false };
   const client = await db();
   const { data } = await client.auth.getClaims();
   if (!data) return null;

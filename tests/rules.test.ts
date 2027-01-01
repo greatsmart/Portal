@@ -14,7 +14,7 @@ type Someone = { id: string; db: SupabaseClient };
 async function join(name: string): Promise<Someone> {
   const db = open();
   const { data, error } = await db.auth.signUp({
-    email: `${crypto.randomUUID()}@example.com`, password: 'a-long-password', options: { data: { name } },
+    email: `${crypto.randomUUID()}@example.com`, password: 'a-long-password', options: { data: { name, age: 'adult' } },
   });
   assert.ifError(error);
   return { id: data.user!.id, db };
@@ -43,7 +43,7 @@ before(async () => {
   await useTwoStep(team);
   // A crowd, for the limits that count people.
   sql(`insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data)
-    select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', id || '@example.com', '{"name":"Someone"}' from (select gen_random_uuid() id from generate_series(1, 45)) x`);
+    select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', id || '@example.com', '{"name":"Someone","age":"adult"}' from (select gen_random_uuid() id from generate_series(1, 45)) x`);
 });
 const post = async (who = seller, extra = {}) => {
   const { data, error } = await who.db.from('listings').insert({ ...home, ...extra }).select('id').single();
@@ -310,6 +310,7 @@ test('votes are private, count once and can change', async () => {
   assert.equal(counts(), '1 1');
   assert.ifError((await leaver.db.rpc('delete_my_account')).error);
   assert.equal(counts(), '0 1');
+  assert.equal(sql(`select count(*) from auth.audit_log_entries where payload::text like '%${leaver.id}%'`), '0');
 });
 
 test('tagging tells the person once, unless one has blocked the other', async () => {
@@ -368,7 +369,7 @@ test('team tools need the two-step code', async () => {
 test('a password alone gets nowhere when two-step sign-in is on', async () => {
   const email = `two-${crypto.randomUUID()}@example.com`;
   const db = open();
-  const { data } = await db.auth.signUp({ email, password: 'a-long-password', options: { data: { name: 'Two step' } } });
+  const { data } = await db.auth.signUp({ email, password: 'a-long-password', options: { data: { name: 'Two step', age: 'adult' } } });
   const me = { id: data.user!.id, db };
   const id = await post(me);
   await useTwoStep(me);
@@ -618,4 +619,62 @@ test('a menu is open to everyone only while it is switched on, and only its owne
   await cook.db.from('menus').update({ is_open: true }).eq('owner_id', cook.id);
   await team.db.rpc('team_action', { action: 'close_account', target: cook.id, yes: true });
   assert.equal(await seen(), 0);
+});
+
+// Age, emails and sending twice -----------------------------------------------------------------
+
+const signUp = (data: Record<string, string>) => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  return open().auth.signUp({ email, password: 'a-long-password', options: { data } }).then((result) => ({ ...result, email }));
+};
+const monthIn = (years: number, months = 0) => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear() + years, now.getUTCMonth() + months, 1)).toISOString().slice(0, 10); };
+
+test('nobody under 13 can join, and nothing about them is kept', async () => {
+  for (const data of [{ name: 'Kid' }, { name: 'Kid', age: '' }, { name: 'Kid', age: '2014-05-17' }, { name: 'Kid', age: monthIn(6), guardian: 'yes' }, { name: 'Kid', age: monthIn(3) }]) {
+    const { error, email } = await signUp(data as Record<string, string>);
+    assert.ok(error, JSON.stringify(data));
+    assert.equal(sql(`select (select count(*) from auth.users where email = '${email}') + (select count(*) from public.profiles where name = 'Kid')`), '0');
+  }
+});
+test('a teenager can join with a guardian, and only the month they turn 18 is kept', async () => {
+  const { data, error } = await signUp({ name: 'Teen', age: monthIn(3), guardian: 'yes' });
+  assert.ifError(error);
+  const id = data.user!.id;
+  assert.equal(sql(`select adult_from from private.minors where user_id = '${id}'`), monthIn(3));
+  assert.deepEqual(JSON.parse(sql(`select raw_user_meta_data - 'sub' - 'email' - 'email_verified' - 'phone_verified' from auth.users where id = '${id}'`)), { name: 'Teen' });
+  assert.equal(sql(`select count(*) from private.minors where user_id = '${seller.id}'`), '0');
+  const { data: account } = await seller.db.rpc('my_account').single();
+  assert.equal((account as { minor: boolean }).minor, false);
+});
+test('the same form sent twice posts once', async () => {
+  const me = await join('Twice');
+  const id = crypto.randomUUID();
+  assert.ifError((await me.db.from('listings').insert({ ...home, id })).error);
+  assert.equal((await me.db.from('listings').insert({ ...home, id })).error?.code, '23505');
+  const chat = (await me.db.rpc('open_conversation', { other: buyer.id })).data as string;
+  const line = { conversation_id: chat, body: 'Hello once', key: crypto.randomUUID() };
+  assert.ifError((await me.db.from('messages').insert(line)).error);
+  assert.equal((await me.db.from('messages').insert(line)).error?.code, '23505');
+});
+test('only the server can stop emails from a link', async () => {
+  assert.ifError((await buyer.db.from('email_choices').upsert({ matches: true, weekly: true })).error ?? null);
+  refused(await stranger.db.rpc('stop_emails', { person: buyer.id, kind: 'matches' }));
+  assert.ifError((await open(env.SERVICE_ROLE_KEY).rpc('stop_emails', { person: buyer.id, kind: 'matches' })).error);
+  assert.equal(sql(`select matches::text || weekly::text from public.email_choices where user_id = '${buyer.id}'`), 'falsetrue');
+});
+test('every table has row security turned on', () => {
+  assert.equal(sql(`select coalesce(string_agg(n.nspname || '.' || c.relname, ', '), '') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname in ('public', 'private') and c.relkind in ('r', 'p') and not c.relrowsecurity`), '');
+});
+test('people cancel their own plan and nobody else can start, read or cancel it', async () => {
+  const [me, other] = await Promise.all([join('Payer'), join('Nosy')]);
+  const mine = { user_id: me.id, price: 5000, currency: 'NGN', renews_on: '2030-01-01' };
+  refused(await me.db.from('subscriptions').insert(mine).select());
+  sql(`insert into public.subscriptions (user_id, price, currency, renews_on) values ('${me.id}', 5000, 'NGN', '2030-01-01')`);
+  const now = { cancelled_at: new Date().toISOString() };
+  assert.equal((await other.db.from('subscriptions').select('price')).data?.length, 0);
+  refused(await other.db.from('subscriptions').update(now).eq('user_id', me.id).select('user_id'));
+  refused(await me.db.from('subscriptions').update({ price: 1 }).eq('user_id', me.id).select('user_id'));
+  assert.equal((await me.db.from('subscriptions').update(now).eq('user_id', me.id).select('user_id')).data?.length, 1);
+  refused(await me.db.from('subscriptions').update({ cancelled_at: null }).eq('user_id', me.id).select('user_id'));
 });

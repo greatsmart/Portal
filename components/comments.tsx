@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addComment, deleteComment, loadComments } from '@/app/actions';
 import { timeAgo } from '@/lib/catalog';
 import { isLive } from '@/lib/supabase/config';
@@ -20,6 +20,7 @@ export function Comments({ postId, owner, initial }: { postId: string; owner: st
   const needsAccount = useNeedsAccount();
   const [items, setItems] = useState<Comment[] | null>(initial ?? null);
   const [text, setText] = useState('');
+  const sending = useRef({ text: '', key: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,19 +40,39 @@ export function Comments({ postId, owner, initial }: { postId: string; owner: st
     if (busy || needsAccount() || !viewer || !text.trim()) return;
     setBusy(true);
     setError('');
-    const result = await addComment(postId, text).catch(() => ({ error: 'That didn’t send. Check your connection and try again.', id: undefined }));
+    // A retry of the same words carries the same key, so it can't post twice.
+    if (sending.current.text !== text) sending.current = { text, key: crypto.randomUUID() };
+    const result = await addComment(postId, text, sending.current.key).catch(() => ({ error: 'That didn’t send. Check your connection and try again.', id: undefined }));
     setBusy(false);
     if (!result.id) return setError(result.error ?? 'That didn’t send. Try again.');
     const added: Comment = { id: result.id, body: text.trim(), created_at: new Date().toISOString(), author: viewer };
     if (!isLive) mine.set(postId, [...(mine.get(postId) ?? []), added]);
     setItems((now) => [...(now ?? []), added]);
+    sending.current.text = '';
     setText('');
   }
-  async function remove(id: string) {
-    const result = await deleteComment(id).catch(() => ({ error: 'That didn’t work. Check your connection and try again.' }));
-    if (result.error) return say(result.error);
-    mine.set(postId, (mine.get(postId) ?? []).filter((c) => c.id !== id));
-    setItems((now) => now?.filter((c) => c.id !== id) ?? null);
+  const going = useRef(new Map<string, () => void>());
+  // Anything still waiting to be deleted is deleted when the page or the panel closes.
+  useEffect(() => {
+    const now = going.current;
+    const all = () => now.forEach((finish) => finish());
+    addEventListener('pagehide', all);
+    return () => { removeEventListener('pagehide', all); all(); };
+  }, []);
+  /** Hides the comment at once and deletes it a few seconds later, so a slip can be undone. */
+  function remove(comment: Comment) {
+    const place = items?.indexOf(comment) ?? -1;
+    const back = () => setItems((now) => (now ? [...now.slice(0, place), comment, ...now.slice(place)] : now));
+    const finish = () => {
+      clearTimeout(timer);
+      if (!going.current.delete(comment.id)) return;
+      mine.set(postId, (mine.get(postId) ?? []).filter((c) => c.id !== comment.id));
+      deleteComment(comment.id).catch(() => ({ error: 'That didn’t work. Check your connection and try again.' })).then((result) => { if (result.error) { back(); say(result.error); } });
+    };
+    const timer = setTimeout(finish, 6000);
+    going.current.set(comment.id, finish);
+    setItems((now) => now?.filter((c) => c.id !== comment.id) ?? null);
+    say('Comment deleted.', () => { clearTimeout(timer); if (going.current.delete(comment.id)) back(); });
   }
 
   return (
@@ -70,7 +91,7 @@ export function Comments({ postId, owner, initial }: { postId: string; owner: st
                 </div>
                 <div className="comment-foot">
                   <time dateTime={c.created_at} suppressHydrationWarning>{timeAgo(c.created_at)}</time>
-                  {viewer && (viewer.id === c.author.id || viewer.id === owner) && <button type="button" onClick={() => void remove(c.id)}>Delete</button>}
+                  {viewer && (viewer.id === c.author.id || viewer.id === owner) && <button type="button" onClick={() => remove(c)}>Delete</button>}
                   {viewer?.id !== c.author.id && <ReportBox kind="comment" target={c.id} short />}
                 </div>
               </div>

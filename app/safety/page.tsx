@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Stay safe' };
+export const metadata: Metadata = { robots: { index: true }, title: 'Stay safe' };
 
 export default function Safety() {
   return (

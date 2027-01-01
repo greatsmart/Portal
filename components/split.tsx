@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { UNITS, type PriceUnit } from '@/lib/catalog';
 import { money } from '@/lib/places';
+import { Odometer } from './odometer';
 
 /** Works out each person's part when friends share a place. */
 export function SplitRent({ price, unit, currency }: { price: number; unit: PriceUnit; currency: string }) {
@@ -11,7 +12,7 @@ export function SplitRent({ price, unit, currency }: { price: number; unit: Pric
     <section className="split" aria-label="Split the rent">
       <div>
         <h2>Split it with your people</h2>
-        <p aria-live="polite"><strong>{money(Math.ceil(price / people), currency)}</strong> each{UNITS[unit].after}</p>
+        <p aria-live="polite"><strong><Odometer>{money(Math.ceil(price / people), currency)}</Odometer></strong> each{UNITS[unit].after}</p>
       </div>
       <div className="split-count">
         <button type="button" className="round" disabled={people <= 2} onClick={() => setPeople(people - 1)}><span aria-hidden="true">−</span><span className="sr">One person fewer</span></button>

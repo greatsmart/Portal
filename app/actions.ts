@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { REPORT_REASONS, canBeRemote, isCategory, isCondition, hasCondition, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
@@ -10,6 +11,11 @@ import { visitorCode } from '@/lib/visitor';
 import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
 import { db, myAccount, myId, signInDoor } from '@/lib/supabase/server';
 import { passwordProblem } from '@/lib/password';
+import { ageFrom } from '@/lib/age';
+import { CHOICE, VISITOR, myChoice } from '@/lib/consent';
+import { record } from '@/lib/posthog';
+import { stopEmails } from '@/lib/stop';
+import { ANSWERS, READY, isAnswer, isDoor, type Ready } from '@/lib/survey';
 import { forgetPerson } from '@/lib/navon-training';
 import { findPeople, getComments, getFeed } from '@/lib/data';
 import type { Comment, FeedFilter, FeedPage, FormState, Person } from '@/lib/types';
@@ -19,6 +25,8 @@ const SIGN_IN: FormState = { error: 'Your session has ended. Sign in again, then
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').replace(/\r\n/g, '\n').trim();
 const fail = (error: string): FormState => ({ error, at: Date.now() });
+/** The form makes this id before it is sent, so sending it again after a lost connection can't post it twice. */
+const formId = (form: FormData) => { const key = text(form, 'key'); return isId(key) ? key : crypto.randomUUID(); };
 const done = (message: string): FormState => ({ done: message, at: Date.now() });
 
 function explain(error: { code?: string; hint?: string | null; message: string }): FormState {
@@ -44,6 +52,11 @@ async function isMyPassword(password: string): Promise<boolean> {
 // Accounts --------------------------------------------------------------------
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
+  // First, before anything is read or sent anywhere. The date itself goes no further than this function.
+  const age = ageFrom(text(form, 'born'));
+  if (age.is === 'child') return fail('You can’t join Portal yet. We haven’t kept anything you typed.');
+  if (age.is === 'wrong') return fail('Check your date of birth.');
+  if (age.is === 'teen' && form.get('guardian') !== 'on') return fail('Ask a parent or guardian first, then tick the box.');
   if (!isLive) return PREVIEW;
   const name = text(form, 'name');
   const password = String(form.get('password') ?? '');
@@ -55,7 +68,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const { data, error } = await (await signInDoor()).signUp({
     email: text(form, 'email'),
     password,
-    options: { data: { name }, emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
+    options: { data: { name, ...(age.is === 'teen' ? { age: age.adultFrom, guardian: 'yes' } : { age: 'adult' }) }, emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) {
     if (error.code === 'user_already_exists') return fail('That email already has an account. Sign in instead.');
@@ -293,6 +306,14 @@ function readPlace(form: FormData): { error: string } | { country: string; city:
 
 // Listings and requests -----------------------------------------------------------
 
+/** True when an insert was refused only because the first try did arrive. */
+async function alreadyMine(table: 'listings' | 'requests' | 'posts' | 'comments', id: string, code: string): Promise<boolean> {
+  if (code !== '23505') return false;
+  const owner = { listings: 'seller_id', requests: 'buyer_id', posts: 'author_id', comments: 'author_id' }[table];
+  const { data } = await (await db()).from(table).select('id').eq('id', id).eq(owner, (await myId()) ?? '').maybeSingle();
+  return Boolean(data);
+}
+
 export async function saveListing(_: FormState, form: FormData): Promise<FormState> {
   const category = form.get('category');
   const unit = form.get('price_unit');
@@ -326,9 +347,9 @@ export async function saveListing(_: FormState, form: FormData): Promise<FormSta
     if (dropped.length) await client.storage.from('photos').remove(dropped);
     saved = id;
   } else {
-    const { data, error } = await client.from('listings').insert(values).select('id').single();
-    if (error) return explain(error);
-    saved = data.id;
+    saved = formId(form);
+    const { error } = await client.from('listings').insert({ ...values, id: saved });
+    if (error && !(await alreadyMine('listings', saved, error.code))) return explain(error);
   }
   revalidatePath('/', 'layout');
   redirect(`/listing/${saved}`);
@@ -368,11 +389,11 @@ export async function saveRequest(_: FormState, form: FormData): Promise<FormSta
   if (details.length > 1500) return fail('Keep the details under 1,500 characters.');
   if (!isLive) return PREVIEW;
   if (!(await myId())) return SIGN_IN;
-  const { data, error } = await (await db()).from('requests')
-    .insert({ category, title, details, budget, ...place }).select('id').single();
-  if (error) return explain(error);
+  const id = formId(form);
+  const { error } = await (await db()).from('requests').insert({ id, category, title, details, budget, ...place });
+  if (error && !(await alreadyMine('requests', id, error.code))) return explain(error);
   revalidatePath('/', 'layout');
-  redirect(`/requests/${data.id}`);
+  redirect(`/requests/${id}`);
 }
 
 export async function setRequestStatus(_: FormState, form: FormData): Promise<FormState> {
@@ -413,11 +434,11 @@ export async function sendMessage(_: FormState, form: FormData): Promise<FormSta
   const listing = text(form, 'listing');
   const request = text(form, 'request');
   const { error } = await client.from('messages').insert({
-    conversation_id: conversation, body,
+    conversation_id: conversation, body, key: formId(form),
     listing_id: isId(listing) ? listing : null, request_id: isId(request) ? request : null,
   });
   if (error?.code === '42501') return fail('You can’t message this person.');
-  if (error) return explain(error);
+  if (error && error.code !== '23505') return explain(error);
   if (starting) {
     revalidatePath('/', 'layout');
     redirect(`/messages/${conversation}`);
@@ -477,15 +498,16 @@ export const moreFeed = async (filter: FeedFilter, before: string): Promise<Feed
   getFeed({ following: Boolean(filter.following), saved: Boolean(filter.saved), reels: Boolean(filter.reels), topic: toTopic(filter.topic), author: filter.author && isId(filter.author) ? filter.author : undefined }, new Date(before).toISOString());
 export const loadComments = async (post: string): Promise<Comment[]> => getComments(post);
 
-export async function addComment(post_id: string, input: string): Promise<{ error?: string; id?: string }> {
+export async function addComment(post_id: string, input: string, key: string): Promise<{ error?: string; id?: string }> {
   const body = input.trim();
   if (!body || body.length > 500) return { error: 'Write a comment of up to 500 characters.' };
   if (!isLive) return { id: crypto.randomUUID() };
   if (!(await myId())) return SIGN_IN;
   if (!isId(post_id)) return { error: 'That post is no longer here.' };
-  const { data, error } = await (await db()).from('comments').insert({ post_id, body }).select('id').single();
+  const id = isId(key) ? key : crypto.randomUUID();
+  const { error } = await (await db()).from('comments').insert({ id, post_id, body });
   if (error?.code === '42501') return { error: 'You can’t comment on this post.' };
-  return error ? { error: explain(error).error } : { id: data.id };
+  return error && !(await alreadyMine('comments', id, error.code)) ? { error: explain(error).error } : { id };
 }
 
 export async function deleteComment(id: string): Promise<FormState> {
@@ -509,9 +531,10 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
   if (video && !poster) return fail('We couldn’t read that video. Remove it and add it again.');
   if (!body && !photos.length && !video) return fail('Write something, or add a photo or a video first.');
   const tagged = text(form, 'tagged');
+  const id = formId(form);
   const { error } = await (await db()).from('posts')
-    .insert({ body, photos: video ? [] : photos, video, poster, tagged_id: isId(tagged) ? tagged : null });
-  if (error) return explain(error);
+    .insert({ id, body, photos: video ? [] : photos, video, poster, tagged_id: isId(tagged) ? tagged : null });
+  if (error && !(await alreadyMine('posts', id, error.code))) return explain(error);
   revalidatePath('/', 'layout');
   redirect(video ? '/reels' : '/');
 }
@@ -599,8 +622,15 @@ export async function proposeDeal(_: FormState, form: FormData): Promise<FormSta
   if (!isLive) return PREVIEW;
   if (!(await myId())) return SIGN_IN;
   const listing = text(form, 'listing');
+  const other = text(form, 'other');
+  if (!isId(other)) return fail('That person is no longer on Portal.');
+  // Sending the form again after a lost connection opens the deal that did arrive.
+  const { data: same } = await (await db()).from('deals').select('id').eq('proposed_by', (await myId()) ?? '').eq('status', 'proposed')
+    .eq('title', title).eq('amount', amount).gt('created_at', new Date(Date.now() - 600_000).toISOString())
+    .or(`seller_id.eq.${other},buyer_id.eq.${other}`).limit(1).maybeSingle();
+  if (same) redirect(`/deals/${same.id}`);
   const { data, error } = await (await db()).rpc('propose_deal', {
-    other: text(form, 'other'), i_sell: form.get('side') === 'sell', listing: isId(listing) ? listing : null,
+    other, i_sell: form.get('side') === 'sell', listing: isId(listing) ? listing : null,
     title, amount, currency, terms, starts_at: when || null,
   });
   if (error?.code === '42501') return fail('You can record a deal once you have both written, and only for the seller’s own listing.');
@@ -665,12 +695,12 @@ export async function setEmails(_: FormState, form: FormData): Promise<FormState
 
 /** Counts one visit to a seller's page. Nothing that names the visitor is kept. */
 export async function noteVisit(seller: string, listing: string | null) {
-  if (!isLive || !isId(seller) || (listing !== null && !isId(listing))) return;
+  if (!isLive || (await myChoice()) !== 'yes' || !isId(seller) || (listing !== null && !isId(listing))) return;
   const visitor = await visitorCode();
   if (visitor) await (await db()).rpc('note_visit', { seller, listing, visitor });
 }
 export async function checkIn() {
-  if (isLive && (await myId())) await (await db()).rpc('check_in');
+  if (isLive && (await myChoice()) === 'yes' && (await myId())) await (await db()).rpc('check_in');
 }
 
 // Menus ---------------------------------------------------------------------------------------
@@ -720,4 +750,48 @@ export async function changeMenuItem(_: FormState, form: FormData): Promise<Form
   if (error) return explain(error);
   revalidatePath('/account/menu');
   return {};
+}
+
+// Cookie choice, surveys and plans ---------------------------------------------------------------
+
+/** Remembers the answer for six months. Saying no also removes the counting cookie. */
+export async function chooseCookies(yes: boolean) {
+  const store = await cookies();
+  const shape = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 182 } as const;
+  store.set(CHOICE, yes ? 'yes' : 'no', shape);
+  if (!yes) store.delete(VISITOR);
+  else if (!store.get(VISITOR)) store.set(VISITOR, crypto.randomUUID(), shape);
+}
+
+/** One answer about something we might build. No account, address or cookie is sent with it. */
+export async function answerDoor(door: string, answer: string): Promise<FormState> {
+  if (!isDoor(door) || !Object.hasOwn(ANSWERS, answer)) return fail('Choose an answer.');
+  return (await record('interest_answered', crypto.randomUUID(), { door, answer })) ? {} : fail('That didn’t send. Try again.');
+}
+export async function openedDoor(door: string) {
+  const id = (await cookies()).get(VISITOR)?.value;
+  if (id && isDoor(door) && (await myChoice()) === 'yes') await record('interest_opened', id, { door });
+}
+export async function answerReady(_: FormState, form: FormData): Promise<FormState> {
+  const answers: Record<string, string> = {};
+  for (const question of Object.keys(READY) as Ready[]) {
+    const value = form.get(question);
+    if (!isAnswer(question, value)) return fail(`Answer “${READY[question].ask}”`);
+    answers[question] = value;
+  }
+  return (await record('ready_answered', crypto.randomUUID(), answers)) ? done('Thank you. Your answer has been counted.') : fail('That didn’t send. Check your connection and try again.');
+}
+
+export async function stopFromLink(_: FormState, form: FormData): Promise<FormState> {
+  return (await stopEmails(text(form, 'p'), text(form, 'k'), text(form, 's'))) ? done('Done. These emails have stopped.') : fail('This link doesn’t work any more. Sign in and turn emails off in your account.');
+}
+
+export async function cancelPlan(_: FormState, __: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const user_id = await myId();
+  if (!user_id) return SIGN_IN;
+  const { data, error } = await (await db()).from('subscriptions').update({ cancelled_at: new Date().toISOString() }).eq('user_id', user_id).select('renews_on');
+  if (error) return explain(error);
+  revalidatePath('/account/plan');
+  return data.length ? done('Cancelled. You won’t be charged again.') : fail('There is nothing to cancel.');
 }

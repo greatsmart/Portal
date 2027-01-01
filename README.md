@@ -21,6 +21,10 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Requests:** people say what they are looking for, and sellers see the ones that match what they do.
 - **Profiles** that work as a shopfront at `/u/<name>`, with reviews, following and a Checked badge.
 - **Messages** on the site, plus WhatsApp and Call for sellers who add a phone number. Members open a number one at a time, up to 40 people a day.
+- **Quick search:** Ctrl K, ⌘K or `/` opens a menu that goes anywhere on the site and switches dark mode.
+- **Service and area pages** at `/find`: one page for each kind of listing and each part of Port Harcourt. A page stays out of search engines until something is listed there, so there are no empty pages in Google.
+- **Survey** at `/ready`, and “coming soon” buttons for payment, an app and a business plan. Each says at once that the thing does not exist yet, then asks. Answers carry no name and no account.
+- **Dark mode, large text and keyboard use** at `/account/look`, kept in one cookie. Motion follows the device’s “reduce motion” setting.
 - **Safety:** reviews only after a finished deal, blocking, reports, and a `/team` page to deal with reports, give badges and close accounts. Chat warns about messages that ask for codes or quick payment.
 
 ## Security
@@ -32,6 +36,15 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Limits** on posts, comments, messages, uploads, reports and phone numbers are counted in the database. Deleting a post doesn’t give the slot back.
 
 If a member loses their authenticator, confirm who they are in person or on a call, then remove the factor under Authentication, Users in Supabase.
+
+## Privacy
+
+- **Age comes first.** `/join` asks for a date of birth before anything else. Under 13, it stops in the browser: nothing is sent or kept. The database refuses a missing or under-13 age too. People of 13 to 17 need a parent or guardian’s consent, and only the month they turn 18 is kept, so live rooms stay closed until then. Nothing about age is kept for adults.
+- **Nothing is counted before Accept.** Accept and Reject look the same and take one tap. There is no analytics, advertising or recording script on any page, for anyone. After Accept, the server sends the page address and a random number to PostHog.
+- **Delete my account** at `/account/delete` removes the account and its photos from the database, not only from the page.
+- **Emails** have a one-tap stop link that needs no sign-in.
+- **Code from other companies:** Next.js and React (the site), the Supabase library (database and sign-in), the Anthropic library (Navon, server only) and `uqr` (QR codes). None of them runs tracking in the browser.
+- **Services that receive data** are listed for visitors on `/privacy`, from `lib/business.ts`. When a service is added or removed, change that list in the same commit.
 
 ## Preview and live
 
@@ -57,7 +70,9 @@ Without a database the site runs as a **preview**: sample people and posts from 
    Then turn on two-step sign-in in your account. The team page stays closed until you do. Turn it on for Supabase, Vercel and GitHub too
 5. For Navon, set `ANTHROPIC_API_KEY` in Vercel, with a monthly spending limit on the key. The database allows 20 questions a day for each member and 300 for the site; the preview allows about 100 a day for each running server. The default model, Claude Opus 5.6, needs 30-day data retention on the Anthropic account.
 6. For emails, set `RESEND_API_KEY`, `MAIL_FROM`, `CRON_SECRET` and `SUPABASE_SECRET_KEY`. `vercel.json` calls `/api/daily` once a day at 06:00 UTC. It sends the match emails, and a report each week to every seller who asked for one.
-7. Have a lawyer review `/terms` and `/privacy`, then remove the draft notes.
+7. Fill in `lib/business.ts`: registered name, registration number, address, email and phone. `/business` shows them.
+8. Have a lawyer review `/terms`, `/privacy`, `/refunds` and `/cookies`, then remove the draft notes.
+9. Before selling a plan, set `PLAN_PRICE` in `lib/business.ts` and connect a payment company. The price, next payment date and how to cancel already show beside the button, and `/account/plan` has the cancel button. The payment company’s server should write to `public.subscriptions`, and must stop charging when `cancelled_at` is set.
 
 ## Work on it
 

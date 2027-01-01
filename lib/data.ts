@@ -415,3 +415,7 @@ export async function askedForCheck(): Promise<boolean> {
   if (!isLive || !id) return false;
   return Boolean(rows(await (await db()).from('check_requests').select('user_id').eq('user_id', id).maybeSingle()));
 }
+export async function myPlan(): Promise<{ price: number; currency: string; renews_on: string; cancelled_at: string | null } | null> {
+  if (!isLive || !(await myId())) return null;
+  return rows(await (await db()).from('subscriptions').select('price, currency, renews_on, cancelled_at').maybeSingle());
+}

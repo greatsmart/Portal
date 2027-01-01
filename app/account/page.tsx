@@ -2,11 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { signOut } from '@/app/actions';
 import { ListingGrid, RequestList } from '@/components/posts';
+import { PlaceList } from '@/components/menu';
 import { Avatar } from '@/components/person';
 import { isLive } from '@/lib/supabase/config';
 import { plural } from '@/lib/catalog';
 import { findRequests, listingsBy, requestsBy, teamAccess } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
+import { HELP, MINE } from '@/lib/menu';
 
 export const metadata: Metadata = { title: 'Your account' };
 
@@ -23,16 +25,13 @@ export default async function Account() {
         <div className="seller"><Avatar person={person} size="l" /><div><h1>{person.name}</h1><p className="quiet">{plural(person.followers, 'follower')}</p></div></div>
         {isLive && <form action={signOut}><button className="button button-quiet">Sign out</button></form>}
       </div>
-      <nav className="chips account-chips" aria-label="Account">
-        <Link href={`/u/${person.handle}`}>See my page</Link>
-        <Link href="/account/profile">Edit profile</Link>
-        <Link href="/saved">Saved</Link>
-        <Link href="/deals">Deals and receipts</Link>
-        <Link href="/account/searches">Saved searches</Link>
-        {(person.trades.length > 0 || listings.length > 0) && <Link href="/account/report">Your week</Link>}
-        <Link href="/account/menu">QR menu</Link>
-        <Link href="/account/security">Sign-in and security</Link>
-        {team !== 'no' && <Link href="/team">Portal team</Link>}
+      <nav className="groups" aria-label="Account">
+        {MINE.map((group) => (
+          <section key={group.name} className="group"><h2>{group.name}</h2>
+            <PlaceList items={group.name === 'Yours' ? [{ href: `/u/${person.handle}`, name: 'See my page', icon: 'user' as const }, ...group.items] : group.items} /></section>
+        ))}
+        {team !== 'no' && <section className="group"><h2>Team</h2><PlaceList items={[{ href: '/team', name: 'Portal team', icon: 'shield' }]} /></section>}
+        <details className="group group-more"><summary>Rules, privacy and deleting your account</summary><PlaceList items={HELP} /></details>
       </nav>
       {helpful.length > 0 && <section className="section"><h2>Requests you could help with</h2><RequestList items={helpful} /></section>}
       <section className="section">

@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Going back shows the page at once. Saving something clears it, so nobody sees their own change missing.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       {

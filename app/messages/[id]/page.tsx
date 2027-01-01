@@ -57,7 +57,7 @@ export default async function ConversationPage({ params }: PageProps<'/messages/
           );
         })}
       </ol>
-      <ActionForm action={sendMessage} className="reply" clearWhenDone>
+      <ActionForm action={sendMessage} className="reply" clearWhenDone draft={`chat-${id}`}>
         <input type="hidden" name="conversation" value={id} />
         <label className="field"><span className="sr">Your message</span><textarea name="body" rows={2} maxLength={2000} required placeholder="Write a message" /></label>
         <Submit>Send message</Submit>

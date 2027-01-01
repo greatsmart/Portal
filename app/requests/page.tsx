@@ -33,6 +33,7 @@ export default async function Requests({ searchParams }: PageProps<'/requests'>)
         </div>
       </section>
       <div className="wrap page">
+      <h2 className="sr">Open requests</h2>
       <nav className="chips" aria-label="Filter requests">
         <Link href={link({})} aria-current={!category && !forMe ? 'page' : undefined}>All</Link>
         {Boolean(person?.trades.length) && <Link href={link({ for: 'me' })} aria-current={forMe ? 'page' : undefined}>Matches what I do</Link>}

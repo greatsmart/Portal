@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { canSplit, pieces, priceText, safePath, timeAgo, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
+import { ageFrom } from '../lib/age.ts';
+import { findPath, readFind } from '../lib/find.ts';
 import { clearDetails } from '../lib/video.ts';
 import { passwordProblem } from '../lib/password.ts';
 import { readSearch, readTurns, searchPath, searchText } from '../lib/navon-prompt.ts';
@@ -179,4 +181,20 @@ test('Navon still searches without AI', () => {
   for (const [said, expected] of cases) assert.equal(ask(said), expected, said);
   assert.equal(ask('a flat in Woji under 2m', 'make it under 900k'), 'Homes to rent · Woji, Port Harcourt, Nigeria · up to ₦900,000');
   assert.equal(ask('a flat in Woji under 2m', 'a laptop'), 'Gadgets and electronics · “laptop”');
+});
+
+test('age: under 13 stops, teenagers keep one month, adults keep nothing', () => {
+  const today = new Date('2027-01-01T12:00:00Z');
+  assert.deepEqual(ageFrom('2014-01-02', today), { is: 'child' });
+  assert.deepEqual(ageFrom('2014-01-01', today), { is: 'teen', adultFrom: '2032-02-01' });
+  assert.deepEqual(ageFrom('2009-01-02', today), { is: 'teen', adultFrom: '2027-02-01' });
+  assert.deepEqual(ageFrom('2009-01-01', today), { is: 'adult' });
+  for (const wrong of ['', '2001-02-30', '2030-01-01', '1800-01-01', '20-01-01']) assert.deepEqual(ageFrom(wrong, today), { is: 'wrong' });
+});
+
+test('service and area addresses open only real pages', () => {
+  const path = findPath('homes_rent', 'Woji');
+  assert.deepEqual(readFind(path.split('/').slice(2)), { kind: 'homes_rent', area: 'Woji' });
+  assert.equal(readFind(['homes', 'nowhere']), null);
+  assert.equal(readFind([...path.split('/').slice(2), 'extra']), null);
 });

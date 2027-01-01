@@ -3,6 +3,8 @@
 import { setFollow, setLike, setSave } from '@/app/actions';
 import { count } from '@/lib/catalog';
 import { Icon } from './icons';
+import { flyToSaved } from './fly';
+import { Odometer } from './odometer';
 import { say, useMark, useViewer } from './viewer';
 
 export const useLike = (post: { id: string; liked: boolean }) => useMark(`like:${post.id}`, post.liked, (on) => setLike(post.id, on));
@@ -12,7 +14,7 @@ export function LikeButton({ post }: { post: { id: string; liked: boolean; likes
   const total = post.likes + like.shift;
   return (
     <button type="button" className="act act-like" aria-pressed={like.on} onClick={() => void like.set(!like.on)}>
-      <Icon name="heart" fill={like.on} /><span className="sr">Like, </span>{total > 0 ? count(total) : 'Like'}
+      <Icon name="heart" fill={like.on} /><span className="sr">Like, </span>{total > 0 ? <Odometer>{count(total)}</Odometer> : 'Like'}
     </button>
   );
 }
@@ -21,8 +23,12 @@ export function SaveButton({ postId, saved, round = false }: { postId: string; s
   const mark = useMark(`save:${postId}`, saved, (on) => setSave(postId, on));
   return (
     <button type="button" className={round ? 'round round-save' : 'act act-save'} aria-pressed={mark.on}
-      onClick={() => { void mark.set(!mark.on); }}>
-      <Icon name="save" fill={mark.on} size={round ? 19 : 22} /><span className="sr">Save</span>
+      onClick={(event) => {
+        if (!mark.on) flyToSaved(event.currentTarget);
+        else say('Removed from Saved.', () => void mark.set(true));
+        void mark.set(!mark.on);
+      }}>
+      <span className="swap" data-on={mark.on || undefined}><Icon name="save" size={round ? 19 : 22} /><Icon name="save" fill size={round ? 19 : 22} /></span><span className="sr">Save</span>
     </button>
   );
 }
@@ -45,7 +51,7 @@ export function FollowButton({ person, follows, className = 'button button-small
   if (useViewer()?.id === person.id) return null;
   return (
     <button type="button" className={`${className}${mark.on ? ' button-quiet' : ''}`} aria-pressed={mark.on} onClick={() => void mark.set(!mark.on)}>
-      {mark.on ? 'Following' : 'Follow'}<span className="sr"> {person.name}</span>
+      <span key={String(mark.on)} className="morph">{mark.on ? 'Following' : 'Follow'}</span><span className="sr"> {person.name}</span>
     </button>
   );
 }

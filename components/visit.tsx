@@ -2,15 +2,18 @@
 
 import { useEffect } from 'react';
 import { checkIn, noteVisit } from '@/app/actions';
+import { useCounting } from './consent';
 
 /** Counts a visit for the seller's weekly report, once for each page and browser tab. */
 export function Visit({ seller, listing = null }: { seller: string; listing?: string | null }) {
-  useEffect(() => { once(`visit:${listing ?? seller}`, () => noteVisit(seller, listing)); }, [seller, listing]);
+  const counting = useCounting();
+  useEffect(() => { if (counting) once(`visit:${listing ?? seller}`, () => noteVisit(seller, listing)); }, [counting, seller, listing]);
   return null;
 }
 /** Notes that a member used Portal today, so the team can see how many come back. */
 export function CheckIn() {
-  useEffect(() => { once('here', checkIn); }, []);
+  const counting = useCounting();
+  useEffect(() => { if (counting) once('here', checkIn); }, [counting]);
   return null;
 }
 function once(key: string, send: () => Promise<void>) {

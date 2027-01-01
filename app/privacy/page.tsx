@@ -1,14 +1,26 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Policy } from '@/components/legal';
+import { SERVICES } from '@/lib/business';
 import { navonOn } from '@/lib/navon';
 import { trainingOn } from '@/lib/navon-training';
 
-export const metadata: Metadata = { title: 'Your data' };
+export const metadata: Metadata = { robots: { index: true }, title: 'Privacy policy', description: 'What Portal keeps, who can see it, every company it goes to, and how to delete it.', alternates: { canonical: '/privacy' } };
 
 export default function Privacy() {
   return (
-    <div className="narrow page prose">
-      <h1>How your data is used</h1>
-      <p className="notice">Draft. A lawyer will review this page before Portal launches.</p>
+    <Policy title="Privacy policy" now="/privacy">
+      <p>In short: we keep what Portal needs to work, we don’t sell it, we count visits only if you say yes, and you can delete everything yourself.</p>
+      <h2>What we ask for, and why</h2>
+      <ul>
+        <li>To join: your name, email address and a password. We need these to give you an account.</li>
+        <li>Your date of birth, to check your age. We don’t keep the date.</li>
+        <li>If you choose: a picture, a phone number, your city, and what you post or write.</li>
+        <li>We don’t ask for your contacts, exact location, ID documents or bank details.</li>
+      </ul>
+      <h2 id="age">Children and teenagers</h2>
+      <p>Nobody under 13 can join. If the date of birth shows someone is under 13, sign-up stops on their own device and nothing is sent or kept.</p>
+      <p>From 13 to 17, a parent or guardian must agree first. We then keep only the month that person turns 18, so that live broadcasts and gifts stay closed to them. For adults we keep nothing about age. If you believe a child under 13 has an account, report the profile and we will delete it.</p>
       <h2>What everyone can see</h2>
       <p>Your name, profile and photo, reels, updates, listings, requests, comments and reviews, and how many followers, likes and votes you have. Your country and city, how many deals you have finished as a seller, and how fast you usually answer. If you make a QR menu, the phone number you put on it is open to everyone.</p>
       <h2>What stays private</h2>
@@ -16,10 +28,18 @@ export default function Privacy() {
       <p>Messages can be read only by the two people in the conversation on the site. The people who run Portal’s database can reach stored data, and only do so to fix a fault, look into a report or follow the law.</p>
       <p>A deal can be read only by the buyer and the seller. The Portal team sees how many deals each seller finished in the last week and their total, not what was agreed. Only you can see your saved searches.</p>
       <h2>What we count</h2>
-      <p>Sellers see how many people viewed their pages, never who. To count each visitor once, we turn their account or internet address and browser into a scrambled code that changes every day, and delete the counts after 35 days. We also note the days on which a member used Portal, for up to 100 days, to see how many people come back.</p>
-      <p>We only send you emails about matches or your week if you turn them on. An email company delivers them for us and receives your address to do so.</p>
-      <h2>What we don’t collect</h2>
-      <p>We don’t store ID documents or payment details. Location data is removed from photos and videos before they are uploaded. When you practise going live, your camera and microphone stay on your device: nothing is recorded or sent.</p>
+      <p>Nothing until you tap Accept. If you do, we count the pages you open, and sellers see how many people viewed theirs, never who. Reject works just as well, and you can change your mind at the bottom of any page. The <Link href="/cookies">cookie policy</Link> has the details.</p>
+      <p>When you answer a short survey, only your answer is sent, without your name, account or internet address.</p>
+      <h2 id="services">Every company that receives data</h2>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Company</th><th scope="col">What it receives</th><th scope="col">Why</th></tr></thead>
+          <tbody>{SERVICES.map((s) => <tr key={s.name}><th scope="row">{s.name}<br /><span className="quiet">{s.where}</span></th><td>{s.what}</td><td>{s.why}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p>We send each one only what the table says. There are no advertising companies on this list, and none of their tracking code runs on our pages. Some are outside Nigeria, so your data may be handled abroad.</p>
+      <h2>Photos, videos and live practice</h2>
+      <p>Location data is removed from photos and videos before they are uploaded. When you practise going live, your camera and microphone stay on your device: nothing is recorded or sent.</p>
       {navonOn() && <>
         <h2 id="navon">Navon, our AI search helper</h2>
         <p>What you write to Navon goes to Anthropic, an AI company in the United States, so that it can answer. Navon can’t see your messages, profile or phone number. We count how many questions you ask in a day.</p>
@@ -27,12 +47,19 @@ export default function Privacy() {
           <p>If you leave “Keep this chat to train Navon” on, we keep your questions and Navon’s answers for up to a year, with those of our owner’s other projects, to train and improve Navon. A code stands in for your account. We remove phone numbers, email addresses and amounts that we recognise, but other words stay as you wrote them. Turn the switch off and nothing from that point is kept. Deleting your account deletes the chats too, but a copy already used for training can’t be taken back.</p>
         ) : <p>We don’t keep the chat.</p>}
       </>}
-      <h2>Cookies</h2>
-      <p>Portal uses cookies only to keep you signed in. There are no advertising trackers.</p>
+      <h2>Emails</h2>
+      <p>We email you to confirm your address or reset your password. Emails about matches or your week come only if you turn them on, and every one has a link that stops them in one tap.</p>
       <h2>Keeping your account safe</h2>
-      <p>Passwords are stored scrambled. When you choose one, we check it against known leaks with a service called Have I Been Pwned. It receives only the first five characters of a scrambled copy, never your password. We use your internet address to limit sign-in attempts.</p>
-      <h2>Leaving</h2>
-      <p>You can delete your account from your profile page. That deletes your profile, posts, photos, videos, comments, votes, likes, reviews, deals, saved searches, menu and conversations.</p>
-    </div>
+      <p>Passwords are stored scrambled. When you choose one, we check it against known leaks. Only the first five characters of a scrambled copy are sent, never your password. We use your internet address to limit sign-in attempts.</p>
+      <h2>How long we keep things</h2>
+      <ul>
+        <li>Your account and posts: until you delete them.</li>
+        <li>Counts of visitors: 35 days. Days a member used Portal: 100 days.</li>
+        <li>Copies kept by our database company for emergencies: a short time after you delete, then they are overwritten.</li>
+      </ul>
+      <h2>Your rights, and deleting everything</h2>
+      <p>You can see and change your details in your account. <Link href="/account/delete">Delete my account</Link> removes your profile, posts, photos, videos, comments, votes, likes, reviews, deals, saved searches, menu and conversations from the database, not only from the page. In Nigeria you can also complain to the Nigeria Data Protection Commission.</p>
+      <p>Questions? See <Link href="/business">who runs Portal</Link>.</p>
+    </Policy>
   );
 }

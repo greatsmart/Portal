@@ -10,21 +10,35 @@ export const useViewer = () => useContext(Viewer);
 
 // What the person has just tapped, shown everywhere at once and before the server answers.
 const taps = new Map<string, boolean>();
-let notice = '';
+let notice: { words: string; undo?: () => void } | null = null;
 let clearing: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
-export function say(message: string) {
-  notice = message;
+/** A short message at the bottom of the page. `undo` adds a button that takes the last step back. */
+export function say(words: string, undo?: () => void) {
+  notice = { words, undo };
   clearTimeout(clearing);
-  clearing = setTimeout(() => { notice = ''; changed(); }, 3500);
+  clearing = setTimeout(() => { notice = null; changed(); }, undo ? 6000 : 3500);
   changed();
 }
+const hush = () => { clearTimeout(clearing); notice = null; changed(); };
 export function Notices() {
-  const message = useSyncExternalStore(subscribe, () => notice, () => '');
-  return <div className="toast" role="status" data-on={message ? true : undefined}>{message}</div>;
+  const now = useSyncExternalStore(subscribe, () => notice, () => null);
+  return (
+    <div className="toast" role="status" data-on={now ? true : undefined}>
+      {now && <span key={now.words} className="morph">{now.words}</span>}
+      {now?.undo && <button type="button" onClick={() => { const { undo } = now; hush(); undo?.(); }}>Undo</button>}
+    </div>
+  );
+}
+
+const noLine = (listener: () => void) => { addEventListener('online', listener); addEventListener('offline', listener); return () => { removeEventListener('online', listener); removeEventListener('offline', listener); }; };
+/** Says when the connection is gone, and that nothing typed is lost. */
+export function Offline() {
+  const on = useSyncExternalStore(noLine, () => navigator.onLine, () => true);
+  return <div role="status">{!on && <p className="offline">No connection. What you typed is safe, so try again when you’re back online.</p>}</div>;
 }
 
 /** Sends people without an account to sign in, then back here. */

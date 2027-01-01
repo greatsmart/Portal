@@ -1,4 +1,6 @@
+import { ViewTransition } from 'react';
 import Link from 'next/link';
+import { blur } from '@/lib/blur';
 import { CATEGORIES, factsText, priceText, timeAgo, type Category } from '@/lib/catalog';
 import { money, placeText } from '@/lib/places';
 import { photoUrl } from '@/lib/supabase/config';
@@ -13,12 +15,22 @@ export const Art = ({ category, size = 72 }: { category: Category; size?: number
 );
 
 /** `near` leaves out the country, for lists where every place is in the same one. */
-export function ListingCard({ listing, near = false }: { listing: Listing; near?: boolean }) {
+const Photo = ({ path, name, first }: { path: string; name?: string; first?: boolean }) => {
+  // The title beside it already says what this is, so the picture adds nothing for a screen reader.
+  const src = photoUrl(path);
+  // Sample photos have a small copy for cards.
+  const sizes = src.startsWith('/sample/') ? { srcSet: `${src.replace('/sample/', '/sample/small/')} 520w, ${src} 1024w`, sizes: '(max-width: 47rem) 50vw, 20rem' } : {};
+  const picture = <img alt="" loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined} {...sizes} src={src} {...blur(path)} />;
+  return name ? <ViewTransition name={name} share="photo" default="none">{picture}</ViewTransition> : picture;
+};
+
+/** `morph` lets the photo grow into the listing's page. Use it where each listing appears only once. */
+export function ListingCard({ listing, near = false, morph = false, first = false }: { listing: Listing; near?: boolean; morph?: boolean; first?: boolean }) {
   const facts = factsText(listing);
   return (
     <li className="card">
       <div className="card-top">
-        {listing.photos[0] ? <img src={photoUrl(listing.photos[0])} alt="" loading="lazy" /> : <Art category={listing.category} />}
+        {listing.photos[0] ? <Photo path={listing.photos[0]} name={morph ? `photo-${listing.id}` : undefined} first={first} /> : <Art category={listing.category} />}
         <span className="tag">{CATEGORIES[listing.category].tag}</span>
         {listing.status !== 'active' && <span className="tag tag-off">{listing.status === 'taken' ? 'Taken' : 'Hidden by Portal'}</span>}
         {listing.seller.is_checked && <Checked />}
@@ -38,8 +50,8 @@ export function ListingCard({ listing, near = false }: { listing: Listing; near?
   );
 }
 
-export const ListingGrid = ({ items, near }: { items: Listing[]; near?: boolean }) => (
-  <ul className="grid">{items.map((l) => <ListingCard key={l.id} listing={l} near={near} />)}</ul>
+export const ListingGrid = ({ items, near, morph }: { items: Listing[]; near?: boolean; morph?: boolean }) => (
+  <ul className="grid">{items.map((l, i) => <ListingCard key={l.id} listing={l} near={near} morph={morph} first={morph && i === 0} />)}</ul>
 );
 
 export function RequestList({ items, near = false }: { items: BuyerRequest[]; near?: boolean }) {

@@ -12,7 +12,7 @@ export function MessageBox({ to, name, about, id, signedIn, here, starter }: {
     return <Link className="button button-wide" href={`/sign-in?next=${encodeURIComponent(here)}`}>Sign in to message</Link>;
   }
   return (
-    <ActionForm action={sendMessage} className="stack">
+    <ActionForm action={sendMessage} className="stack" draft={`to-${to}-${id ?? ''}`}>
       <input type="hidden" name="to" value={to} />
       {about && <input type="hidden" name={about} value={id} />}
       <label className="field">
@@ -20,7 +20,7 @@ export function MessageBox({ to, name, about, id, signedIn, here, starter }: {
         <textarea name="body" rows={3} maxLength={2000} required defaultValue={starter} />
       </label>
       {about === 'listing' && <QuickAsks />}
-      <Submit className="button button-wide">Send message</Submit>
+      <Submit className="button button-wide" win="Say hello">Send message</Submit>
     </ActionForm>
   );
 }

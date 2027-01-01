@@ -15,7 +15,7 @@ export default async function NewRequest() {
       <PostTabs now="request" />
       <h1>Post a request</h1>
       <p className="lead">Say what you need. Sellers who can help will message you.</p>
-      <ActionForm action={saveRequest} className="stack">
+      <ActionForm action={saveRequest} className="stack" draft="request">
         <label className="field"><span className="label">What kind of thing is it?</span><CategorySelect /></label>
         <label className="field">
           <span className="label">What are you looking for?</span>
@@ -28,7 +28,7 @@ export default async function NewRequest() {
           <span className="hint">When you need it and what matters most. Everyone can read this, so leave out your address and phone number.</span>
           <textarea name="details" rows={5} maxLength={1500} />
         </label>
-        <Submit>Post request</Submit>
+        <Submit win="Let sellers find me">Post request</Submit>
       </ActionForm>
     </div>
   );
