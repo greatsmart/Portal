@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { timeAgo } from '@/lib/catalog';
+import { CATEGORIES, plural, timeAgo } from '@/lib/catalog';
 import { FLAGS, REASONS, type ReviewQueue } from '@/lib/identity';
 import { money } from '@/lib/places';
 import { TeamButton } from './tools';
@@ -8,9 +8,19 @@ const why = (reasons: string[]) => reasons.map((r) => REASONS[r] ?? r).join('. '
 
 /** What waits for a person: held deals and payments, identity checks and flags. Nothing here has locked anyone out. */
 export function Review({ queue }: { queue: ReviewQueue }) {
-  const { deals, identities, flags, payments, passed } = queue;
+  const { deals, listings, identities, flags, payments, passed } = queue;
   return (
     <>
+      <section className="section">
+        <h2>New listings to check</h2>
+        {listings.length ? <ul className="queue">{listings.map((l) => (
+          <li key={l.id}><div>
+            <p><strong>{l.title}</strong>, {CATEGORIES[l.category].name}</p>
+            <p>From <Link href={`/u/${l.handle}`}>{l.name}</Link>. {l.risky ? `${l.known ? 'We know who they are' : l.identity === 'waiting' ? 'Their ID is waiting for you' : 'They haven’t sent an ID yet'}, and ${l.papers ? `${plural(l.papers, 'photo')} of papers` : 'no papers yet'}.` : 'One of their first listings.'}</p>
+            <p className="quiet">Sent {timeAgo(l.sent_at)}</p></div>
+            <Link className="button button-quiet" href={`/team/listing/${l.id}`} prefetch={false}>Check it</Link></li>
+        ))}</ul> : <p className="empty">No listings are waiting.</p>}
+      </section>
       <section className="section">
         <h2>Deals on hold</h2>
         {deals.length ? <ul className="queue">{deals.map((d) => (

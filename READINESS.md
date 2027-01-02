@@ -145,9 +145,11 @@ Everyone keeps their password and two-step sign-in, and signs in again once. Any
 | You asked for | How it works | State |
 |---|---|---|
 | KYC | People send an ID photo and a face photo. A person on your team compares them. Needed for deals of ₦5,000,000 or more | Ready |
+| Sellers nobody knows | Homes, land, rooms and car hire wait for an ID, papers and your team, every time. In other kinds, a new seller's first three listings wait. Sellers with the Checked badge skip the first three. The seller can correct and send again, and the account stays open | Ready |
+| Posts that get reports | Three members with a proved number and an account older than a day hide a post until your team looks. Nothing else is locked | Ready |
 | Hide error details and providers | People see plain messages. The technical reason goes only to the private log. The framework header is off | Live |
 | Only real pictures and videos | The server looks inside each file. Photos are drawn again, so hidden code can't survive. Videos are checked for the right structure, not re-made | Ready |
-| Human or script | Joining faster than a person could type is stopped with a "check and try again". 15 actions in 10 seconds are flagged; above 40 are refused for a moment. More than 200 page requests in 10 seconds from one person are refused for a moment. One internet address may make 2,000, because many people on one mobile network share an address | Ready |
+| Human or script | Joining faster than a person could type is stopped with a "check and try again". 15 actions in 10 seconds are flagged; above 40 are refused for a moment. More than 200 page requests in 10 seconds from one person are refused for a moment, not counting pages the browser loads ahead. One internet address may make 2,000, because many people on one mobile network share an address | Ready |
 | Device, internet address and account age on each transaction | Kept with each deal. Nothing locks by itself | Ready |
 | Hold and wait for review (PND) | An unusual deal waits for your team, and the person is told their account is fine | Ready |
 | One plain form for emails | Lower case. For Gmail, dots and everything after + are dropped | Ready |
@@ -176,6 +178,8 @@ I acted as the attacker. These worked, or could have, and are now closed:
 
 | The trick | What stops it now |
 |---|---|
+| Get a cheap service approved, then turn it into a house for sale | A change of words, photos, place or kind sends it back to your team |
+| Use new accounts to report a rival off the site | Reports from accounts made today don't count, and your team can show the post again |
 | Open many accounts with one Gmail address, using dots and + | One plain form for emails |
 | Scam someone, then delete the account to wipe the proof | Records stay closed away during a dispute and for the legal period |
 | Send a harmful file straight to the storage, past the site | Nothing goes to storage without a one-time ticket, and the server checks it after |
@@ -189,6 +193,8 @@ I acted as the attacker. These worked, or could have, and are now closed:
 
 **What can still happen:**
 
+- Free updates, reels and requests are not looked at before they show. They carry the "not checked" mark and reports can hide them. A scammer could offer a house in one.
+- Papers can be forged. Someone must read them, and call the owner when in doubt.
 - Two friends with two phones can record a deal that never happened. Look at reports before trusting a new seller's reviews.
 - A good fake ID can fool a person looking at a photo. A KYC company checks against the NIN database, and costs money for each check.
 - People can agree anything outside Portal. That is why the site says not to pay before seeing the thing.

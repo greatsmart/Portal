@@ -26,6 +26,8 @@ export default function Terms() {
         <li>Don’t promise what you can’t prove, such as a health result or a sure profit.</li>
         <li>Only film your own work and places you may show. Ask before you film people, and keep house numbers and plates out of the video.</li>
         <li>Use music and pictures you have the right to use.</li>
+        <li>We look at homes, land, rooms and car hire, and a new seller’s first listings, before they show. That isn’t a promise that the offer is good.</li>
+        <li>You must be 18 or older to offer homes, land, rooms or cars.</li>
         <li>Mark a listing as taken once it has gone.</li>
       </ul>
       <h2>Everyone</h2>
@@ -50,6 +52,7 @@ export default function Terms() {
       <h2>What is yours stays yours</h2>
       <p>You own what you post. You let Portal show it on Portal and in links people share, until you delete it.</p>
       <h2>When rules are broken</h2>
+      <p>When several members report a post, it is hidden until a person on our team has looked. That doesn’t close the account.</p>
       <p>We can hide posts and videos, delete comments, remove a badge or close an account. We may share information with the police when the law requires it.</p>
       <h2>Leaving</h2>
       <p>You can <Link href="/account/delete">delete your account</Link> at any time, without asking us. If you have made deals, the law can require us to keep those records for some years. They stay closed away, and your page is gone. Money questions are in the <Link href="/refunds">refund policy</Link>.</p>

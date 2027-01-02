@@ -13,6 +13,7 @@ export default async function Sell() {
       <PostTabs now="sell" />
       <h1>Post a listing</h1>
       <p className="lead">Posting is free. Buyers message you directly.</p>
+      <p className="quiet">We check homes, land, rooms and car hire before they show, and the first three listings of a new seller. You will see the answer on your listing.</p>
       <PhoneFirst />
       <ListingForm userId={person.id} home={person} />
     </div>

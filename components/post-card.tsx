@@ -11,7 +11,7 @@ import { Comments } from './comments';
 import { Gallery } from './gallery';
 import { Icon, KindArt, factIcon } from './icons';
 import { MessageSheet } from './message';
-import { Avatar, PersonName } from './person';
+import { Avatar, NotChecked, PersonName } from './person';
 import { Price } from './price';
 import { LikeButton, SaveButton, ShareButton, useLike } from './reactions';
 import { Rich } from './rich';
@@ -52,7 +52,7 @@ export function RequestBoard({ request, link = false }: { request: RequestBrief;
   );
 }
 
-function ListingFacts({ listing, minutes }: { listing: ListingBrief; minutes: number | null }) {
+function ListingFacts({ listing, minutes, checked }: { listing: ListingBrief; minutes: number | null; checked: boolean }) {
   const facts = factsText(listing);
   const work = isWork(listing.category);
   const answers = work ? replyText(minutes) : null;
@@ -60,12 +60,13 @@ function ListingFacts({ listing, minutes }: { listing: ListingBrief; minutes: nu
     <div className="post-listing">
       <p className={work && listing.price !== null ? 'price price-work' : 'price'}><Price of={listing} /></p>
       <h3><Link href={`/listing/${listing.id}`}>{listing.title}</Link></h3>
-      {(facts.length > 0 || listing.papers_checked || answers || listing.remote) && (
+      {(facts.length > 0 || listing.papers_checked || answers || listing.remote || !checked) && (
         <div className="specs">
           {facts.map((fact) => <span key={fact}><Icon name={factIcon(fact)} size={17} />{fact}</span>)}
           {listing.remote && <span><Icon name="globe" size={16} />Online</span>}
           {answers && <span><i className="dot" />{answers}</span>}
           {listing.papers_checked && <PapersSeen />}
+          {!checked && <NotChecked />}
         </div>
       )}
     </div>
@@ -127,7 +128,7 @@ export function PostCard({ post, first = false, open = false }: { post: Post; fi
         </div>
       ) : listing ? <Link href={path} tabIndex={-1} aria-hidden="true" className="art"><KindArt kind={listing.category} /></Link> : null}
 
-      {offer && <ListingFacts listing={offer} minutes={author.reply_minutes} />}
+      {offer && <ListingFacts listing={offer} minutes={author.reply_minutes} checked={author.is_checked} />}
       {request && <><RequestBoard request={request} link />{request.details && <Words>{request.details}</Words>}</>}
 
       <div className="acts">

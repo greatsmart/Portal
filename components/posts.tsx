@@ -7,7 +7,7 @@ import { photoUrl } from '@/lib/supabase/config';
 import type { BuyerRequest, Listing } from '@/lib/types';
 import { Icon, KindArt, factIcon } from './icons';
 import { MessageSheet } from './message';
-import { Avatar, Checked } from './person';
+import { Avatar, Checked, NotChecked } from './person';
 import { Price } from './price';
 import { SaveButton } from './reactions';
 
@@ -34,8 +34,8 @@ export function ListingCard({ listing, near = false, morph = false, first = fals
       <div className="card-top">
         {listing.photos[0] ? <Photo path={listing.photos[0]} name={morph ? `photo-${listing.id}` : undefined} first={first} /> : <Art category={listing.category} />}
         <span className="tag">{CATEGORIES[listing.category].tag}</span>
-        {listing.status !== 'active' && <span className="tag tag-off">{listing.status === 'taken' ? 'Taken' : 'Hidden by Portal'}</span>}
-        {listing.seller.is_checked && <Checked />}
+        {listing.status !== 'active' && <span className="tag tag-off">{listing.status === 'taken' ? 'Taken' : 'Not showing'}</span>}
+        {listing.seller.is_checked ? <Checked /> : <NotChecked />}
       </div>
       <div className="card-body">
         <p className="price"><Price of={listing} /></p>

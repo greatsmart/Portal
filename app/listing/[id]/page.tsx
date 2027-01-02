@@ -8,7 +8,8 @@ import { Comments } from '@/components/comments';
 import { Gallery } from '@/components/gallery';
 import { Icon, factIcon } from '@/components/icons';
 import { PhoneButtons } from '@/components/phone';
-import { Avatar, PersonName } from '@/components/person';
+import { WaitingListing } from '@/components/listing-check';
+import { Avatar, NotChecked, PersonName } from '@/components/person';
 import { PostActions } from '@/components/post-card';
 import { Art, ListingGrid } from '@/components/posts';
 import { Price } from '@/components/price';
@@ -18,7 +19,7 @@ import { FollowButton } from '@/components/reactions';
 import { DoorButton } from '@/components/survey';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
 import { CATEGORIES, canSplit, count, factsText, priceText, plural, replyText, timeAgo } from '@/lib/catalog';
-import { findListings, getComments, getListing, getPost, getRating, isTeam, relationTo } from '@/lib/data';
+import { findListings, getComments, getListing, getPost, getRating, isTeam, myListingCheck, relationTo } from '@/lib/data';
 import { placeText } from '@/lib/places';
 import { photoUrl } from '@/lib/supabase/config';
 import { myId } from '@/lib/supabase/server';
@@ -48,6 +49,9 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
   const { seller } = listing;
   const hello = `Hello, I saw “${listing.title}” on Portal. Is it still available?`;
 
+  const check = own && listing.status === 'hidden' ? await myListingCheck(listing.id) : null;
+  const inCheck = Boolean(check && check.status !== 'approved');
+
   return (
     <div className="wrap page">
     <Visit seller={listing.seller_id} listing={listing.id} />
@@ -69,7 +73,8 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         )}
         {canSplit(listing) && listing.status === 'active' && <SplitRent price={listing.price!} unit={listing.price_unit} currency={listing.currency} />}
         {listing.status === 'taken' && <p className="notice notice-bad">This one has been taken.</p>}
-        {listing.status === 'hidden' && <p className="notice notice-bad">Portal has hidden this listing while we look into a report.</p>}
+        {inCheck ? <WaitingListing id={listing.id} category={listing.category} check={check!} />
+          : listing.status === 'hidden' && <p className="notice notice-bad">This listing isn’t showing to buyers while our team looks at it.{own && ' Your account is fine.'}</p>}
         {listing.papers_checked && (
           <p className="notice notice-good">We have looked at the ownership papers for this property. It is still wise to have your own lawyer check them.</p>
         )}
@@ -90,21 +95,20 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         <div className="seller">
           <Avatar person={seller} size="l" />
           <h2><Link href={`/u/${seller.handle}`}><PersonName person={seller} /></Link></h2>
+          {!seller.is_checked && <NotChecked isNew={!seller.deals_done} />}
           {!own && <FollowButton person={seller} follows={relation.follows} />}
         </div>
         <p className="quiet">{rating ? `${rating.average.toFixed(1)} out of 5 from ${rating.total} review${rating.total === 1 ? '' : 's'}` : 'No reviews yet'}{seller.deals_done > 0 && `, ${plural(seller.deals_done, 'finished deal')}`}</p>
         {replyText(seller.reply_minutes) && <p className="quiet">{replyText(seller.reply_minutes)}</p>}
         {own ? (
           <div className="stack">
+            {(listing.status !== 'hidden' || inCheck) && <Link className="button button-wide" href={`/listing/${listing.id}/edit`}>Edit listing</Link>}
             {listing.status !== 'hidden' && (
-              <>
-                <Link className="button button-wide" href={`/listing/${listing.id}/edit`}>Edit listing</Link>
                 <ActionForm action={setListingStatus}>
                   <input type="hidden" name="id" value={listing.id} />
                   <input type="hidden" name="status" value={listing.status === 'active' ? 'taken' : 'active'} />
                   <Submit className="button button-quiet button-wide">{listing.status === 'active' ? 'Mark as taken' : 'Show it again'}</Submit>
                 </ActionForm>
-              </>
             )}
             <details>
               <summary>Delete listing</summary>
@@ -130,6 +134,7 @@ export default async function ListingPage({ params }: PageProps<'/listing/[id]'>
         {team && (
           <div className="team-tools">
             <h3>Portal team</h3>
+            {listing.status === 'hidden' && <p><Link href={`/team/listing/${listing.id}`} prefetch={false}>See if it waits for approval</Link></p>}
             {info.property && (
               <TeamButton action="check_papers" target={listing.id} yes={!listing.papers_checked}>
                 {listing.papers_checked ? 'Remove papers checked' : 'Mark papers checked'}

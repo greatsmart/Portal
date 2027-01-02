@@ -8,6 +8,9 @@ export const Checked = () => (
   </span>
 );
 
+/** Said where there is no badge, so nobody has to notice that something is missing. */
+export const NotChecked = ({ isNew = false }: { isNew?: boolean }) => <span className="unchecked">{isNew ? 'New seller, not checked yet' : 'Not checked yet'}</span>;
+
 export const PersonName = ({ person }: { person: Person }) => (
   <span className="person">{person.name}{person.is_checked && <Checked />}</span>
 );

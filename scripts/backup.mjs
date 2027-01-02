@@ -21,7 +21,7 @@ try {
 
   const { storage } = createClient(url, key, { auth: { persistSession: false } });
   const files = [];
-  for (const bucket of ['photos', 'videos', 'identity']) await look(bucket, '');
+  for (const bucket of ['photos', 'videos', 'identity', 'papers']) await look(bucket, '');
   async function look(bucket, folder) {
     for (let offset = 0; ; offset += 100) {
       const { data: found, error } = await storage.from(bucket).list(folder, { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } });

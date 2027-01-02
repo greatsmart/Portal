@@ -60,7 +60,9 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getClaims();
   // The tighter limit follows the person, so nobody pays for what a neighbour does.
-  if (data && tooMany(`person:${data.claims.sub}`, 200, 10)) return slowDown();
+  // A page quietly loads the pages it links to, about 40 at once. Those count apart, or a quick reader would be stopped.
+  const ahead = request.method === 'GET' && request.headers.get('sec-fetch-dest') === 'empty';
+  if (data && tooMany(`${ahead ? 'ahead' : 'person'}:${data.claims.sub}`, ahead ? 1000 : 200, 10)) return slowDown();
   return response;
 }
 

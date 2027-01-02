@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import type { ReviewQueue } from './identity';
+import type { ListingCheck, MyCheck, ReviewQueue } from './identity';
 import type { Category } from './catalog';
 import { CAMPUSES, GROUPS, isId, pieces, type Campus } from './catalog';
 import { cityKey, currencyOf } from './places';
@@ -452,7 +452,24 @@ export async function openReports(): Promise<Report[]> {
     .eq('resolved', false).order('created_at').limit(100));
 }
 /** Everything that waits for a person on the team. */
-export const reviewQueue = async (): Promise<ReviewQueue> => rows(await (await db()).rpc('review_queue'));
+export async function reviewQueue(): Promise<ReviewQueue> {
+  const client = await db();
+  const [queue, listings] = await Promise.all([client.rpc('review_queue'), client.rpc('listing_queue')]);
+  return { ...rows<Omit<ReviewQueue, 'listings'>>(queue), listings: rows(listings) };
+}
+/** Where the signed-in seller's own listing stands with the team. */
+export async function myListingCheck(listing: string): Promise<MyCheck | null> {
+  if (!isLive) return null;
+  return rows<MyCheck | null>(await (await db()).rpc('my_listing_check', { listing }).maybeSingle());
+}
+/** One listing that waits, with its papers as links that stop after two minutes. The database writes down who looked. */
+export async function openListingCheck(listing: string): Promise<(ListingCheck & { photos: string[] }) | null> {
+  const client = await db();
+  const found = rows<ListingCheck | null>(await client.rpc('open_listing_check', { listing }));
+  if (!found) return null;
+  const { data } = found.papers.length ? await client.storage.from('papers').createSignedUrls(found.papers, 120) : { data: [] };
+  return { ...found, photos: (data ?? []).flatMap((d) => d.signedUrl ?? []) };
+}
 /** One person's identity photos, as links that stop working after two minutes. The database writes down who looked. */
 export async function openIdentity(person: string) {
   const client = await db();

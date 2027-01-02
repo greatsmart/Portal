@@ -17,7 +17,8 @@ export default function Privacy() {
         <li>Your date of birth, to check your age. We don’t keep the date.</li>
         <li>A mobile number, before you post, write first or make a deal. We text a code to it, and one number opens one account.</li>
         <li>If you choose: a picture, your city, and what you post or write.</li>
-        <li>A photo of your ID and your face, only if you want the Checked badge this way or make a deal of ₦5 million or more.</li>
+        <li>A photo of your ID and your face, if you want the Checked badge this way, offer a home, land, a room or car hire, or make a deal of ₦5 million or more.</li>
+        <li>Photos of papers, such as an owner’s letter or a vehicle licence, if you offer a home, land, a room or a car.</li>
         <li>We don’t ask for your contacts, exact location or bank details.</li>
       </ul>
       <h2 id="age">Children and teenagers</h2>
@@ -29,8 +30,9 @@ export default function Privacy() {
       <p>Your email address, password and saved posts. Only signed-in members can open your phone number, you can hide it, and each member can open a limited number a day. We keep a short record of who opened which number, to stop people collecting them. When you like, comment, follow or tag someone, that person is told it was you, but there is no public list. Nobody is told how you voted on a reel.</p>
       <p>Messages can be read only by the two people in the conversation on the site. The people who run Portal’s database can reach stored data, and only do so to fix a fault, look into a report or follow the law.</p>
       <p>A deal can be read only by the buyer and the seller. The Portal team sees how many deals each seller finished in the last week and their total, not what was agreed. Only you can see your saved searches.</p>
-      <h2 id="identity">Identity photos</h2>
+      <h2 id="identity">Identity photos and papers</h2>
       <p>Your ID and face photos go to a private store. They are never on a public link and other members can’t open them. Only our team can, and every time is written down. We don’t use them for anything but confirming who you are.</p>
+      <p>Photos of papers for a listing are kept the same way. We use them only to check that you may offer it, and delete them when the listing is deleted.</p>
       <h2 id="deals">Keeping deals safe</h2>
       <p>When you sign in, and when you send, accept or finish a deal, we write down the time, your internet address, your browser and a random number for your device. With each deal we also note how old your account is. If something looks unusual, such as a buyer and a seller on one phone, the deal waits for a person on our team. A computer never closes your account or refuses your deal by itself. Sign-in details go after 90 days. Details of a deal stay with the deal.</p>
       <p>We also notice when an account acts faster or more evenly than a person can, and tell our team.</p>

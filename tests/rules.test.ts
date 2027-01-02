@@ -49,6 +49,8 @@ before(async () => {
   [seller, buyer, stranger, team] = await Promise.all(['Seller', 'Buyer', 'Stranger', 'Team'].map((name) => join(name)));
   sql(`insert into private.admins values ('${team.id}')`);
   await useTwoStep(team);
+  // Most tests are about something else, so their listings show at once. The ones about checking switch it on.
+  sql('update private.settings set listing_checks = false');
   // A crowd, for the limits that count people.
   sql(`insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data)
     select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', id || '@example.com', '{"name":"Someone","age":"adult"}' from (select gen_random_uuid() id from generate_series(1, 45)) x`);
@@ -906,4 +908,145 @@ test('a new password signs out every device at once', async () => {
 test('a post can point only to a known social site', async () => {
   for (const source of ['http://tiktok.com/@a/video/1', 'https://tiktok.com.evil.com/a', 'javascript:alert(1)', 'https://evil.com/?https://www.tiktok.com/a']) refused(await seller.db.from('posts').insert({ body: 'Look', source }).select('id'));
   assert.ifError((await seller.db.from('posts').insert({ body: 'Look', source: 'https://www.tiktok.com/@a/video/123' })).error);
+});
+
+/** Runs with the rule that new sellers wait, as on the real site. */
+async function checking(work: () => Promise<void>) {
+  sql('update private.settings set listing_checks = true');
+  try { await work(); } finally { sql('update private.settings set listing_checks = false'); }
+}
+const repair = { category: 'gadget_repair', title: 'Phone screens replaced', price_unit: 'job' };
+const decide = (who: Someone, listing: string, answer: string, words = '') => who.db.rpc('decide_listing', { listing, answer, words });
+const shown = async (id: string) => (await guest.from('listings').select('id').eq('id', id)).data?.length === 1;
+const inFeed = async (id: string) => (await guest.from('posts').select('id').eq('listing_id', id)).data?.length === 1;
+const myCheck = async (who: Someone, listing: string) => (await who.db.rpc('my_listing_check', { listing }).maybeSingle()).data as { status: string; note: string; papers: number; identity: string } | null;
+
+test('a stranger’s first three posts wait, then they post freely', () => checking(async () => {
+  const me = await join('New repairer');
+  const hunter = await join('Hunter');
+  assert.ifError((await hunter.db.from('saved_searches').insert({ categories: ['gadget_repair'], country: 'NG', city: 'Port Harcourt' })).error);
+  const first = await post(me, repair);
+  assert.equal(await shown(first), false);
+  assert.equal(await inFeed(first), false);
+  assert.equal((await myCheck(me, first))?.status, 'waiting');
+  assert.equal(await myCheck(buyer, first), null);
+  refused(await buyer.db.from('listings').select('id').eq('id', first));
+  // No road past the team.
+  for (const status of ['active', 'taken']) await me.db.from('listings').update({ status }).eq('id', first);
+  await me.db.from('listings').update({ price: 5 }).eq('id', first);
+  await team.db.rpc('team_action', { action: 'hide_listing', target: first, yes: false });
+  assert.equal(await shown(first), false);
+  refused(await decide(me, first, 'approve'));
+  refused(await me.db.rpc('listing_queue'));
+  refused(await me.db.rpc('open_listing_check', { listing: first }));
+  const matches = () => sql(`select count(*) from public.alerts where user_id = '${hunter.id}' and kind = 'match'`);
+  assert.equal(matches(), '0');
+  sql(`update public.listings set created_at = now() - interval '2 days' where id = '${first}'; update public.posts set created_at = now() - interval '2 days' where listing_id = '${first}'`);
+
+  assert.ok(((await team.db.rpc('listing_queue')).data as { id: string }[]).some((l) => l.id === first));
+  assert.ifError((await decide(team, first, 'approve')).error);
+  assert.equal(await shown(first), true);
+  assert.equal(await inFeed(first), true);
+  assert.equal(matches(), '1');
+  assert.equal(sql(`select created_at > now() - interval '1 minute' from public.posts where listing_id = '${first}'`), 't');
+  assert.equal((await me.db.from('alerts').select('kind').eq('kind', 'check')).data?.length, 1);
+  refused(await decide(team, first, 'approve'));
+
+  for (const n of [2, 3]) {
+    const id = await post(me, { ...repair, title: `Repair number ${n}` });
+    assert.equal(await shown(id), false);
+    assert.ifError((await decide(team, id, 'approve')).error);
+  }
+  // Selling and deleting doesn't start the count again.
+  await me.db.from('listings').delete().eq('id', first);
+  assert.equal(await shown(await post(me, { ...repair, title: 'Repair number 4' })), true);
+  assert.equal(await shown(await post(me, { category: 'land', price_unit: 'total' })), false, 'land always waits');
+}));
+
+test('homes and cars need to know who the seller is, and papers stay private', () => checking(async () => {
+  const me = await join('Unknown agent');
+  const id = await post(me);
+  assert.equal((await decide(team, id, 'approve')).error?.hint, 'identity_first');
+  const paper = `${id}/${crypto.randomUUID()}.jpg`;
+  refused(await me.db.storage.from('papers').upload(paper, new Blob(['x'], { type: 'image/jpeg' })));
+  assert.equal((await me.db.rpc('send_papers', { listing: id, files: [paper], words: '' })).error?.hint, 'photos_needed');
+  assert.ifError((await server.storage.from('papers').upload(paper, new Blob(['x'], { type: 'image/jpeg' }))).error);
+  refused(await buyer.db.rpc('send_papers', { listing: id, files: [paper], words: '' }));
+  assert.equal((await decide(team, id, 'more')).error?.hint, 'say_why');
+  assert.ifError((await decide(team, id, 'more', 'Send the letter from the owner.')).error);
+  assert.deepEqual([(await myCheck(me, id))?.status, (await myCheck(me, id))?.note], ['more', 'Send the letter from the owner.']);
+  assert.ifError((await me.db.rpc('send_papers', { listing: id, files: [paper], words: 'Here it is' })).error);
+  assert.deepEqual([(await myCheck(me, id))?.status, (await myCheck(me, id))?.papers], ['waiting', 1]);
+  for (const who of [me, buyer]) assert.ok((await who.db.storage.from('papers').createSignedUrl(paper, 60)).error);
+  const before = sql(`select count(*) from private.team_log where action = 'open_papers' and target = '${id}'`);
+  assert.deepEqual(((await team.db.rpc('open_listing_check', { listing: id })).data as { papers: string[] }).papers, [paper]);
+  assert.ifError((await team.db.storage.from('papers').createSignedUrl(paper, 60)).error);
+  assert.equal(Number(sql(`select count(*) from private.team_log where action = 'open_papers' and target = '${id}'`)), Number(before) + 1);
+
+  await team.db.rpc('team_action', { action: 'check_seller', target: me.id, yes: true });
+  assert.ifError((await decide(team, id, 'approve')).error);
+  assert.equal(await shown(id), true);
+  // A price may change, and the home may be taken. Swapping it for another home goes back to the team.
+  assert.ifError((await me.db.from('listings').update({ price: 950000 }).eq('id', id)).error);
+  assert.ifError((await me.db.from('listings').update({ status: 'taken' }).eq('id', id)).error);
+  assert.ifError((await me.db.from('listings').update({ status: 'active' }).eq('id', id)).error);
+  assert.equal(await shown(id), true);
+  assert.ifError((await me.db.from('listings').update({ title: 'Five-bedroom duplex' }).eq('id', id)).error);
+  assert.equal(await shown(id), false);
+  assert.equal(await inFeed(id), false);
+  assert.ifError((await decide(team, id, 'refuse', 'This is a different home.')).error);
+  assert.ifError((await me.db.from('listings').update({ title: 'Two-bedroom flat' }).eq('id', id)).error);
+  assert.equal((await myCheck(me, id))?.status, 'waiting');
+  // A cheap service can't turn into a house.
+  const small = await post(me, repair);
+  assert.equal(await shown(small), true, 'a Checked seller skips the first three');
+  assert.ifError((await me.db.from('listings').update({ category: 'homes_sale' }).eq('id', small)).error);
+  assert.equal(await shown(small), false);
+  await me.db.from('listings').delete().eq('id', id);
+  assert.equal(sql(`select count(*) from private.file_chores where folder = '${id}' and bucket = 'papers'`), '1');
+}));
+
+test('the team can take an approved post down, and the seller can’t edit it back', () => checking(async () => {
+  const me = await join('Taken down');
+  const id = await post(me, repair);
+  assert.ifError((await decide(team, id, 'approve')).error);
+  assert.equal(sql(`select count(*) from private.approved_posts where seller_id = '${me.id}'`), '1');
+  await team.db.rpc('team_action', { action: 'hide_listing', target: id, yes: true });
+  assert.equal(sql(`select count(*) from private.approved_posts where seller_id = '${me.id}'`), '0');
+  refused(await me.db.from('listings').update({ title: 'Something else now' }).eq('id', id).select('id'));
+  await team.db.rpc('team_action', { action: 'hide_listing', target: id, yes: false });
+  assert.equal(await shown(id), true);
+}));
+
+test('people under 18 can’t offer homes or cars', async () => {
+  const me = await join('Teenager');
+  sql(`insert into private.minors values ('${me.id}', current_date + 300) on conflict do nothing`);
+  assert.equal((await me.db.from('listings').insert({ ...home, category: 'car_hire' })).error?.hint, 'adults_only');
+  const id = await post(me, repair);
+  assert.equal((await me.db.from('listings').update({ category: 'land' }).eq('id', id)).error?.hint, 'adults_only');
+});
+
+test('three real members hide a post until the team looks, and new accounts can’t', async () => {
+  const owner = await join('Reported');
+  const id = await post(owner);
+  const people = await Promise.all([1, 2, 3, 4].map((n) => join(`Reporter ${n}`)));
+  const report = (who: Someone, extra: object = { listing_id: id }) => who.db.from('reports').insert({ ...extra, reason: 'scam' });
+  for (const who of people) assert.ifError((await report(who)).error);
+  assert.equal(await shown(id), true, 'accounts made today don’t count');
+  sql(`update public.profiles set created_at = now() - interval '3 days' where id in (${people.map((p) => `'${p.id}'`).join()}); delete from public.reports where listing_id = '${id}'`);
+  for (const who of people.slice(0, 2)) assert.ifError((await report(who)).error);
+  await report(people[0]);
+  assert.equal(await shown(id), true, 'one person counts once');
+  assert.ifError((await report(people[2])).error);
+  assert.equal(await shown(id), false);
+  assert.equal(sql(`select closed from public.profiles where id = '${owner.id}'`), 'f');
+  assert.equal(sql(`select count(*) from private.flags where user_id = '${owner.id}' and kind = 'reports'`), '1');
+  refused(await owner.db.from('listings').update({ status: 'active' }).eq('id', id).select('id'));
+  await team.db.rpc('team_action', { action: 'hide_listing', target: id, yes: false });
+  assert.equal(await shown(id), true);
+  assert.ifError((await report(people[3])).error);
+  assert.equal(await shown(id), true, 'the old reports are dealt with');
+  const { data: update } = await owner.db.from('posts').insert({ body: 'Pay me first' }).select('id').single();
+  for (const who of people.slice(0, 3)) assert.ifError((await report(who, { post_id: update!.id })).error);
+  refused(await guest.from('posts').select('id').eq('id', update!.id));
 });

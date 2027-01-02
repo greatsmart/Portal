@@ -32,7 +32,7 @@ import { record } from '@/lib/posthog';
 import { stopEmails } from '@/lib/stop';
 import { ANSWERS, READY, isAnswer, isDoor, type Ready } from '@/lib/survey';
 import { forgetPerson } from '@/lib/navon-training';
-import { findPeople, getComments, getFeed } from '@/lib/data';
+import { findPeople, getComments, getFeed, myListingCheck } from '@/lib/data';
 import type { Comment, FeedFilter, FeedPage, FormState, Person } from '@/lib/types';
 
 const PREVIEW: FormState = { error: 'This is a preview, so nothing is saved yet. Sign-up and posting open when Portal launches.' };
@@ -49,6 +49,11 @@ function explain(error: { code?: string; hint?: string | null; message: string }
   if (error.hint === 'too_fast') return fail('That was very fast. Wait a few seconds, then try again.');
   if (error.hint === 'phone_needed') return fail('Confirm your phone number first. Open You, then “Confirm who you are”. What you typed here is kept.');
   if (error.hint === 'identity_needed') return fail('A deal this big needs an identity check first. Open You, then “Confirm who you are”.');
+  if (error.hint === 'adults_only') return fail('You must be 18 or older to post homes, land, rooms or cars.');
+  if (error.hint === 'too_many_papers') return fail('We already have 12 photos of papers for this listing, which is the most.');
+  if (error.hint === 'photos_needed') return fail('We couldn’t find your photos. Add them again.');
+  if (error.hint === 'identity_first') return fail('Confirm who the seller is first. Homes, land, rooms and cars can’t show before that.');
+  if (error.hint === 'say_why') return fail('Write a reason, so the seller knows what to do.');
   if (error.hint === 'too_many_searches') return fail('You have saved 20 searches, which is the most. Delete one first.');
   if (error.hint === 'too_many_items') return fail('Your menu has 200 items, which is the most. Delete one first.');
   if (error.code === '42501') return fail('You can’t do that. The post or person may no longer be available.');
@@ -295,7 +300,7 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
 
 // Files --------------------------------------------------------------------------------------
 
-const FILES: Record<Bucket, string[]> = { photos: ['image/webp', 'image/png', 'image/jpeg'], videos: ['video/mp4', 'video/quicktime'], identity: ['image/webp', 'image/png', 'image/jpeg'] };
+const FILES: Record<Bucket, string[]> = { photos: ['image/webp', 'image/png', 'image/jpeg'], videos: ['video/mp4', 'video/quicktime'], identity: ['image/webp', 'image/png', 'image/jpeg'], papers: ['image/webp', 'image/png', 'image/jpeg'] };
 const isBucket = (value: string): value is Bucket => Object.hasOwn(FILES, value);
 
 /** A one-time ticket for sending one file to a private waiting room. */
@@ -311,12 +316,14 @@ export async function openUpload(bucket: string, type: string): Promise<{ error?
   return data ? { path: data.path, token: data.token } : { error: 'You can’t add more files right now. Try again tomorrow.' };
 }
 /** Looks inside the file that arrived, and gives back where it was kept. */
-export async function finishUpload(bucket: string, path: string): Promise<{ error?: string; path?: string }> {
+export async function finishUpload(bucket: string, path: string, listing?: string): Promise<{ error?: string; path?: string }> {
   if (!isLive) return PREVIEW;
   const me = await myId();
   if (!me) return SIGN_IN;
   if (!isBucket(bucket) || !path.startsWith(`${me}/`) || !isId(path.slice(me.length + 1))) return { error: 'We can’t use that file.' };
-  const kept = await admit(me, bucket, path);
+  // Papers go in a folder of their own for each listing, so they leave when it does.
+  if (bucket === 'papers' && !(listing && isId(listing) && await myListingCheck(listing))) return { error: 'We can’t use that file.' };
+  const kept = await admit(me, bucket, path, bucket === 'papers' ? listing : me);
   return kept ? { path: kept } : { error: 'That isn’t a photo or video we can use.' };
 }
 
@@ -723,6 +730,29 @@ export async function teamAction(_: FormState, form: FormData): Promise<FormStat
   if (error) return explain(error);
   revalidatePath('/', 'layout');
   return done('Done.');
+}
+
+export async function sendPapers(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const files = form.getAll('papers').map(String).slice(0, 6);
+  const words = text(form, 'words');
+  if (!files.length && words.length < 5) return fail('Add a photo or write a few words first.');
+  if (words.length > 500) return fail('Keep it under 500 characters.');
+  const { error } = await (await db()).rpc('send_papers', { listing: text(form, 'id'), files, words });
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Sent. A person on our team will look at it.');
+}
+
+export async function decideListing(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const answer = text(form, 'answer');
+  const { error } = await (await db()).rpc('decide_listing', { listing: text(form, 'id'), answer, words: text(form, 'words') });
+  if (error?.code === '42501') return fail('This listing isn’t waiting any more, or it is your own. Reload the page.');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done(answer === 'approve' ? 'Approved. It is showing now.' : 'Sent to the seller.');
 }
 
 // Deals --------------------------------------------------------------------------------

@@ -4,18 +4,19 @@ import { isVideo, kindOf } from './files-inside';
 import { admin } from './supabase/admin';
 import { clearDetails } from './video';
 
-export type Bucket = 'photos' | 'videos' | 'identity';
+export type Bucket = 'photos' | 'videos' | 'identity' | 'papers';
 
 /**
  * Looks inside a file that has arrived in the private waiting room. Photos are drawn again from their pixels, so nothing
  * hidden in the old file comes along. Videos must be a whole MP4 or MOV. Anything else is thrown away.
  */
-export async function admit(me: string, bucket: Bucket, path: string): Promise<string | null> {
+export async function admit(me: string, bucket: Bucket, path: string, folder = me): Promise<string | null> {
   const { storage } = admin();
   const { data } = await storage.from('incoming').download(path);
   await storage.from('incoming').remove([path]);
   if (!data) return null;
   let bytes: Uint8Array = new Uint8Array(await data.arrayBuffer());
+  const secret = bucket === 'identity' || bucket === 'papers';
   let type: string, ending: string;
   if (bucket === 'videos') {
     if (!isVideo(bytes) || !clearDetails(bytes)) return null;
@@ -25,11 +26,11 @@ export async function admit(me: string, bucket: Bucket, path: string): Promise<s
     try {
       // The pixel limit stops a small file that unfolds into a huge picture.
       const picture = sharp(bytes, { limitInputPixels: 50_000_000, failOn: 'error' }).rotate().resize(2000, 2000, { fit: 'inside', withoutEnlargement: true });
-      bytes = await (bucket === 'identity' ? picture.jpeg({ quality: 88 }) : picture.webp({ quality: 84 })).toBuffer();
+      bytes = await (secret ? picture.jpeg({ quality: 88 }) : picture.webp({ quality: 84 })).toBuffer();
     } catch { return null; }
-    [type, ending] = bucket === 'identity' ? ['image/jpeg', 'jpg'] : ['image/webp', 'webp'];
+    [type, ending] = secret ? ['image/jpeg', 'jpg'] : ['image/webp', 'webp'];
   }
-  const kept = `${me}/${crypto.randomUUID()}.${ending}`;
+  const kept = `${folder}/${crypto.randomUUID()}.${ending}`;
   const { error } = await storage.from(bucket).upload(kept, bytes, { contentType: type });
   if (error) { console.error('file not kept', error.message); return null; }
   return kept;

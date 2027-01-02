@@ -55,7 +55,7 @@ export default function Safety() {
         <li>Pay for materials against a receipt, and pay the balance when the job is done.</li>
       </ul>
       <h2>What the Checked badge means</h2>
-      <p>The badge means we confirmed who the person is. Where we have looked at a property’s ownership papers, the listing says so. Neither is a guarantee of the deal, so do your own checks too. Likes and followers show interest, not trust.</p>
+      <p>The badge means we confirmed who the person is. Where we have looked at a property’s ownership papers, the listing says so. “Not checked yet” means we haven’t confirmed who they are, so take extra care. Neither is a guarantee of the deal, so do your own checks too. Likes and followers show interest, not trust.</p>
       <h2>Protect your account</h2>
       <ul>
         <li>Use a password that you don’t use anywhere else, and turn on two-step sign-in in your account.</li>

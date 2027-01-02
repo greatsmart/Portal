@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: 'Activity' };
 
 function what({ kind, post, comment, deal }: Alert) {
   if (kind === 'deal') return deal ? deal.on_hold ? `and you have a deal that our team is checking: ${deal.title}` : `${{ proposed: 'sent you a deal to accept', agreed: 'accepted the deal', done: 'and you finished a deal', declined: 'declined the deal', cancelled: 'cancelled the deal' }[deal.status]}: ${deal.title}` : 'changed a deal';
+  if (kind === 'check') return post?.listing ? `looked at your listing “${post.listing.title}”. Open it to see the answer` : 'looked at a listing you have deleted';
   if (kind === 'match') return post?.listing ? `posted something you are looking for: ${post.listing.title}` : 'posted something you were looking for. It is no longer available';
   if (kind === 'follow' || !post) return 'followed you';
   const about = post.listing ? `“${post.listing.title}”` : post.request ? `“${post.request.title}”` : 'your post';
@@ -29,8 +30,8 @@ export default async function Activity() {
         <ul className="inbox">
           {alerts.map((a) => (
             <li key={a.id} data-unread={!a.seen || undefined}>
-              <Avatar person={a.actor} />
-              <div><Link href={a.deal ? `/deals/${a.deal.id}` : a.kind === 'follow' || !a.post ? `/u/${a.actor.handle}` : postPath(a.post)}><strong>{a.actor.name}</strong> {what(a)}</Link></div>
+              {a.kind === 'check' ? <span className="avatar avatar-m tone-0" aria-hidden="true">P</span> : <Avatar person={a.actor} />}
+              <div><Link href={a.deal ? `/deals/${a.deal.id}` : a.kind === 'follow' || !a.post ? `/u/${a.actor.handle}` : postPath(a.post)}><strong>{a.kind === 'check' ? 'The Portal team' : a.actor.name}</strong> {what(a)}</Link></div>
               <span className="quiet">{timeAgo(a.created_at)}</span>
             </li>
           ))}

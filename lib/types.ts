@@ -38,7 +38,7 @@ export type Post = {
 export type Reel = Post & { video: string; poster: string };
 export type Comment = { id: string; body: string; created_at: string; author: Person };
 export type Alert = {
-  id: number; kind: 'like' | 'comment' | 'follow' | 'mention' | 'deal' | 'match'; seen: boolean; created_at: string; actor: Person;
+  id: number; kind: 'like' | 'comment' | 'follow' | 'mention' | 'deal' | 'match' | 'check'; seen: boolean; created_at: string; actor: Person;
   post: Pick<Post, 'id' | 'kind' | 'body'> & { listing: { id: string; title: string } | null; request: { id: string; title: string } | null } | null;
   comment: { body: string } | null; deal?: Pick<Deal, 'id' | 'title' | 'status' | 'on_hold'> | null;
 };
