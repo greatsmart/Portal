@@ -5,7 +5,7 @@ import { isLive, photoUrl } from '@/lib/supabase/config';
 import { upload } from '@/lib/upload';
 
 /** Shrinks a phone photo before upload. Redrawing it also removes the location stored inside the file. */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   const image = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');

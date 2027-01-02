@@ -13,6 +13,14 @@ import { COUNTRIES, cityKey, currencyOf, money, placeText } from '../lib/places.
 import { tips } from '../lib/report.ts';
 import { riskIn } from '../lib/risk.ts';
 import { readPlace, toPlaceChoice, writePlace } from '../lib/where.ts';
+import { createHmac } from 'node:crypto';
+import { plainEmail } from '../lib/email.ts';
+import { isVideo, kindOf } from '../lib/files-inside.ts';
+import { formOpened, looksHuman } from '../lib/human.ts';
+import { tooMany } from '../lib/pace.ts';
+import { readPhone } from '../lib/phone-check.ts';
+import { isSigned } from '../lib/signature.ts';
+import { socialLink } from '../lib/social.ts';
 
 test('phone numbers become international', () => {
   assert.equal(toPhone('0803 123 4567', 'NG'), '+2348031234567');
@@ -219,4 +227,68 @@ test('the place somebody looks in survives being saved, and nonsense means every
   assert.deepEqual(readPlace('XX|Nowhere|"); drop'), {});
   assert.equal(toPlaceChoice({ country: 'NG', area: 'Woji' })?.area, undefined);
   assert.equal(toPlaceChoice({ country: 'NG', city: 'Port|"Harcourt' })?.city, 'PortHarcourt');
+});
+
+test('one inbox has one form', () => {
+  for (const email of ['Ada.Obi@Gmail.com', 'a.d.a.obi+portal@gmail.com', 'adaobi@googlemail.com ', 'adaobi+x+y@GMAIL.com']) assert.equal(plainEmail(email), 'adaobi@gmail.com');
+  assert.equal(plainEmail(' Ada.Obi+1@Yahoo.com'), 'ada.obi+1@yahoo.com', 'other services may treat these as different people');
+});
+test('only real mobile numbers from countries we text', () => {
+  const ng = ['NG'];
+  assert.deepEqual(readPhone('0803 123 4567', 'NG', ng), { phone: '+2348031234567' });
+  assert.deepEqual(readPhone('234 (0)803 123 4567', 'NG', ng), { phone: '+2348031234567' });
+  assert.deepEqual(readPhone('+234 803 123 4567', null, ng), { phone: '+2348031234567' });
+  assert.deepEqual(readPhone('0803 123 456', 'NG', ng), { no: 'wrong' });
+  assert.deepEqual(readPhone('0700 123 45678', 'NG', ng), { no: 'not_mobile' });
+  assert.deepEqual(readPhone('+44 7400 123456', null, ng), { no: 'country' });
+  assert.deepEqual(readPhone('+44 7400 123456', null, ['NG', 'GB']), { phone: '+447400123456' });
+  assert.deepEqual(readPhone('+44 56 1234 5678', null, ['GB']), { no: 'not_mobile' }, 'internet number');
+});
+test('a file is what its bytes say, not what its name says', () => {
+  const bytes = (...parts: (string | number[])[]) => new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+  const box = (name: string, inside = '') => bytes([0, 0, 0, 8 + inside.length], name, inside);
+  const join = (...all: Uint8Array[]) => new Uint8Array(all.flatMap((a) => [...a]));
+  assert.equal(kindOf(bytes('<html><script>alert(1)</script>')), null);
+  assert.equal(kindOf(bytes('<?php system($_GET[0]);')), null);
+  assert.equal(kindOf(bytes('<svg onload=alert(1)>')), null);
+  assert.equal(kindOf(bytes([0x89], 'PNG\r\n\x1a\n')), 'png');
+  const good = join(box('ftyp', 'isom0000'), box('moov', 'xxhdlrvidexx'), box('mdat', 'data'));
+  assert.equal(isVideo(good), true);
+  assert.equal(isVideo(join(good, bytes('<script>alert(1)</script>'))), false, 'something hidden after the end');
+  assert.equal(isVideo(join(box('ftyp', 'isom0000'), box('mdat', 'data'))), false);
+  assert.equal(isVideo(join(box('ftyp', 'isom0000'), box('moov', 'sound'), box('mdat', 'data'))), false);
+});
+test('a person needs a moment, and a script gives itself away', () => {
+  const now = Date.now(), opened = formOpened(now);
+  assert.equal(looksHuman(opened, '', 2, now + 9000), 'yes');
+  assert.equal(looksHuman(opened, '', 2, now + 300), 'fast');
+  assert.equal(looksHuman(opened, 'http://spam', 2, now + 9000), 'no');
+  assert.equal(looksHuman(`${(now - 60_000).toString(36)}.${opened.split('.')[1]}`, '', 2, now), 'no', 'a made-up time');
+  assert.equal(looksHuman('', '', 2, now), 'no');
+  assert.equal(looksHuman(opened, '', 2, now + 90_000_000), 'no');
+});
+test('only fresh messages signed by the payment company count', () => {
+  const now = 1_760_270_400_000, raw = '{"event":"charge.success"}', secret = 'whsec_test';
+  const sign = (t: number, text = raw, key = secret) => `t=${t},v1=whk_1:${createHmac('sha512', key).update(`${t}.${text}`).digest('hex')}`;
+  const t = now / 1000;
+  assert.equal(isSigned(sign(t), raw, secret, now), true);
+  assert.equal(isSigned(`${sign(t, raw, 'old')},${sign(t).split(',')[1]}`, raw, secret, now), true, 'two keys while changing them');
+  assert.equal(isSigned(sign(t), raw.replace('success', 'sucess'), secret, now), false);
+  assert.equal(isSigned(sign(t, raw, 'wrong'), raw, secret, now), false);
+  assert.equal(isSigned(sign(t - 301), raw, secret, now), false, 'an old message sent again');
+  assert.equal(isSigned(sign(t), raw, '', now), false);
+  assert.equal(isSigned(null, raw, secret, now), false);
+});
+test('links come only from sites we know, without tracking', () => {
+  assert.deepEqual(socialLink('Look! https://www.tiktok.com/@ada/video/123?is_from_webapp=1&_r=1 wow'), { url: 'https://www.tiktok.com/@ada/video/123', site: 'TikTok' });
+  assert.equal(socialLink('https://www.youtube.com/watch?v=abc&si=track')?.url, 'https://www.youtube.com/watch?v=abc');
+  assert.equal(socialLink('instagram.com/p/abc/')?.site, 'Instagram');
+  for (const bad of ['https://tiktok.com.evil.com/a', 'https://evil.com/?u=https://tiktok.com/a', 'javascript:alert(1)', 'http://127.0.0.1/tiktok.com', 'https://a@evil.com/x.com/']) assert.equal(socialLink(bad), null, bad);
+});
+test('requests from one address are slowed, others are not', () => {
+  const now = Date.now();
+  const first = Array.from({ length: 6 }, () => tooMany('a', 5, 10, now));
+  assert.deepEqual(first, [false, false, false, false, false, true]);
+  assert.equal(tooMany('b', 5, 10, now), false);
+  assert.equal(tooMany('a', 5, 10, now + 11_000), false);
 });

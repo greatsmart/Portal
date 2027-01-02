@@ -4,19 +4,21 @@ import { notFound, redirect } from 'next/navigation';
 import { PersonName } from '@/components/person';
 import { CloseAccount, TeamButton } from '@/components/tools';
 import { REPORT_REASONS, timeAgo } from '@/lib/catalog';
+import { Review } from '@/components/review';
 import { Health } from '@/components/health';
-import { marketHealth, openCheckRequests, openReports, teamAccess } from '@/lib/data';
+import { marketHealth, openCheckRequests, openReports, reviewQueue, teamAccess } from '@/lib/data';
 
-export const metadata: Metadata = { title: 'Portal team' };
+export const metadata: Metadata = { title: 'Portal team', robots: { index: false } };
 
 export default async function Team() {
   const access = await teamAccess();
   if (access === 'no') notFound();
   if (access === 'needs_code') redirect('/account/security');
-  const [reports, checks, health] = await Promise.all([openReports(), openCheckRequests(), marketHealth()]);
+  const [reports, checks, health, queue] = await Promise.all([openReports(), openCheckRequests(), marketHealth(), reviewQueue()]);
   return (
     <div className="wrap page">
       <h1>Portal team</h1>
+      <Review queue={queue} />
       <section className="section">
         <h2>Open reports</h2>
         {reports.length ? (
@@ -44,7 +46,7 @@ export default async function Team() {
         ) : <p className="empty">No open reports.</p>}
       </section>
       <section className="section">
-        <h2>Sellers asking for a check</h2>
+        <h2>People who want a call or a visit</h2>
         {checks.length ? (
           <ul className="queue">
             {checks.map((c) => (

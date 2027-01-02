@@ -4,7 +4,8 @@ import { isCategory } from '@/lib/catalog';
 import { findPath, hasArea } from '@/lib/find';
 import { PUBLIC_PAGES } from '@/lib/public-pages';
 import { siteUrl } from '@/lib/site';
-import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { SUPABASE_KEY } from '@/lib/supabase/key';
 
 export const dynamic = 'force-dynamic';
 

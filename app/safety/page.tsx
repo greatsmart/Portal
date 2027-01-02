@@ -61,6 +61,7 @@ export default function Safety() {
         <li>Use a password that you don’t use anywhere else, and turn on two-step sign-in in your account.</li>
         <li>Check the address before you type your password. Portal never sends a sign-in link in a chat.</li>
         <li>Messages that ask for codes, PINs or quick payment show a warning. A missing warning doesn’t mean a message is safe.</li>
+        <li>Our code texts come from Portal and arrive only when you ask for one on the site. Type the code there, and never give it to anyone who writes or calls.</li>
       </ul>
       <h2>If something feels wrong</h2>
       <p>Stop, keep the messages and don’t pay. Use “Report” on the post, comment or profile. If you have lost money, tell your bank and the police straight away.</p>

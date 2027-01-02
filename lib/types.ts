@@ -29,6 +29,8 @@ export type Post = {
   author: Person & { has_phone: boolean; reply_minutes: number | null }; listing: ListingBrief | null; request: RequestBrief | null;
   liked: boolean; saved: boolean;
   /** A post with a video is a reel. Its `tagged` listing is what the video shows. */
+  /** Where the same post lives on another site. */
+  source?: string | null;
   video: string | null; poster: string | null; tagged: ListingBrief | null;
   /** "Take it or run" votes, and which way this person voted. */
   takes: number; runs: number; vote: boolean | null;
@@ -38,7 +40,7 @@ export type Comment = { id: string; body: string; created_at: string; author: Pe
 export type Alert = {
   id: number; kind: 'like' | 'comment' | 'follow' | 'mention' | 'deal' | 'match'; seen: boolean; created_at: string; actor: Person;
   post: Pick<Post, 'id' | 'kind' | 'body'> & { listing: { id: string; title: string } | null; request: { id: string; title: string } | null } | null;
-  comment: { body: string } | null; deal?: Pick<Deal, 'id' | 'title' | 'status'> | null;
+  comment: { body: string } | null; deal?: Pick<Deal, 'id' | 'title' | 'status' | 'on_hold'> | null;
 };
 export type FeedFilter = { following?: boolean; saved?: boolean; author?: string; reels?: boolean; topic?: string; kind?: FeedKind; place?: Place };
 /** The chips above the feed. */
@@ -55,6 +57,8 @@ export type DealStatus = 'proposed' | 'agreed' | 'done' | 'declined' | 'cancelle
 export type Deal = {
   id: string; seller: Person; buyer: Person; proposed_by: string; listing: { id: string; title: string } | null;
   title: string; amount: number; currency: string; terms: string; starts_at: string | null; status: DealStatus;
+  /** On hold means a person on the team looks first. The names and listed price are as they were on the day. */
+  on_hold?: boolean; seller_name?: string; buyer_name?: string; listed_price?: number | null;
   created_at: string; agreed_at: string | null; done_at: string | null;
 };
 export type SavedSearch = {

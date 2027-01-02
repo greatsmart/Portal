@@ -3,8 +3,10 @@ import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { SAMPLE_ME } from '../sample';
-import { SUPABASE_KEY, SUPABASE_URL, isLive } from './config';
+import { visitorIp } from '../visitor-ip';
+import { SUPABASE_URL, isLive } from './config';
 import { locked } from './cookies';
+import { SUPABASE_KEY } from './key';
 
 async function connect(key: string, extra: Record<string, string> = {}) {
   const store = await cookies();
@@ -30,15 +32,15 @@ export const db = cache(() => connect(SUPABASE_KEY));
  */
 export async function signInDoor() {
   const secret = process.env.SUPABASE_SECRET_KEY;
-  const visitor = (await headers()).get('x-real-ip');
+  const visitor = visitorIp(await headers());
   return (await (secret && visitor ? connect(secret, { 'sb-forwarded-for': visitor }) : db())).auth;
 }
 
-type Account = { id: string; ready: boolean; closed: boolean; phone: string | null; team: 'no' | 'needs_code' | 'yes'; minor: boolean };
+type Account = { id: string; ready: boolean; closed: boolean; phone: string | null; team: 'no' | 'needs_code' | 'yes'; minor: boolean; phone_ok: boolean; identity: 'none' | 'waiting' | 'confirmed' | 'refused' };
 
 /** The account behind this visit, even when its two-step code hasn't been entered yet. */
 export const myAccount = cache(async (): Promise<Account | null> => {
-  if (!isLive) return { id: SAMPLE_ME, ready: true, closed: false, phone: null, team: 'no', minor: false };
+  if (!isLive) return { id: SAMPLE_ME, ready: true, closed: false, phone: null, team: 'no', minor: false, phone_ok: false, identity: 'none' };
   const client = await db();
   const { data } = await client.auth.getClaims();
   if (!data) return null;

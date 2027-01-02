@@ -65,9 +65,14 @@ export function CloseAccount({ person }: { person: { id: string; name: string; c
   if (person.closed) return <TeamButton action="close_account" target={person.id} yes={false}>Open account again</TeamButton>;
   return (
     <details className="report">
-      <summary>Close account</summary>
+      <summary>Account tools</summary>
       <p>{person.name} will no longer be able to post, write or be found.</p>
       <TeamButton action="close_account" target={person.id} yes>Close this account</TeamButton>
+      <p>For the police, a court or a fraud case: keep everything, even if {person.name} deletes the account.</p>
+      <TeamButton action="legal_hold" target={person.id} yes>Keep their records</TeamButton>
+      <TeamButton action="legal_hold" target={person.id} yes={false}>The case is over</TeamButton>
+      <p>If a phone company has given their number to someone new, let it be used again.</p>
+      <TeamButton action="free_phone" target={person.id} yes>Free their phone number</TeamButton>
     </details>
   );
 }

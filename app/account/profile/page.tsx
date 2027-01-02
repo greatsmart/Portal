@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { askForCheck, saveProfile } from '@/app/actions';
+import { askForCheck, hidePhone, saveProfile } from '@/app/actions';
+import Link from 'next/link';
 import { PlaceFields } from '@/components/place';
 import { ActionForm, Submit } from '@/components/form';
 import { PhotoPicker } from '@/components/photo-picker';
@@ -30,14 +31,21 @@ export default async function EditProfile() {
         </fieldset>
         <PlaceFields value={person} any="Not set" />
         <label className="field"><span className="label">About you</span><textarea name="about" rows={5} maxLength={600} defaultValue={person.about} /></label>
-        <label className="field"><span className="label">Phone number</span><span className="hint">Optional. Write it as you would at home if you chose your country, or start with + and the country code. Only signed-in members can open it, one at a time, to call you or write on WhatsApp.</span><input name="phone" type="tel" autoComplete="tel" defaultValue={account?.phone ?? ''} /></label>
         <Submit>Save profile</Submit>
       </ActionForm>
+      <section className="section">
+        <h2>Phone number</h2>
+        {account?.phone ? <>
+          <p><strong>{account.phone}</strong> is on your page. Only signed-in members can open it, one at a time, to call you or write on WhatsApp.</p>
+          <p><Link href="/account/checks">Change it</Link></p>
+          <ActionForm action={hidePhone}><Submit className="button button-quiet">Hide my number</Submit></ActionForm>
+        </> : <p>Members can’t call you yet. <Link href="/account/checks">Confirm your number</Link> with a code, and it shows on your page.</p>}
+      </section>
       <section className="section">
         <h2>Checked badge</h2>
         {person.is_checked ? <p>Your page shows the Checked badge.</p> : asked ? <p>You have asked for a check. We will contact you to arrange it.</p> : (
           <>
-            <p>We confirm who you are in person or on a call, then add the badge to your page. Don’t send ID documents through Portal.</p>
+            <p>The quick way is to <Link href="/account/checks">send a photo of your ID</Link>. Would you rather not? We can confirm who you are in person or on a call. Never send ID photos in a message.</p>
             <ActionForm action={askForCheck} className="stack">
               <label className="field"><span className="label">Best way and time to reach you</span><input name="note" maxLength={500} required /></label>
               <Submit className="button button-quiet">Ask for a check</Submit>

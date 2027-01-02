@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { headers } from 'next/headers';
-import { SUPABASE_KEY } from './supabase/config';
+import { SUPABASE_KEY } from './supabase/key';
 import { myId } from './supabase/server';
 
 /**

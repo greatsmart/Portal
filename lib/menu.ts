@@ -17,7 +17,7 @@ export const ACTIONS: Place[] = [
 export const MINE: { name: string; items: Place[] }[] = [
   { name: 'Yours', items: [{ href: '/saved', name: 'Saved', icon: 'save' }, { href: '/deals', name: 'Deals and receipts', icon: 'deal' }, { href: '/account/searches', name: 'Saved searches', icon: 'search' }] },
   { name: 'Selling', items: [{ href: '/account/report', name: 'Your week', icon: 'chart' }, { href: '/account/menu', name: 'QR menu', icon: 'qr' }, { href: '/account/plan', name: 'Your plan', icon: 'card' }] },
-  { name: 'Settings', items: [{ href: '/account/profile', name: 'Edit profile', icon: 'user' }, { href: '/account/look', name: 'Dark mode and text size', icon: 'moon' }, { href: '/account/security', name: 'Sign-in and security', icon: 'shield' }] },
+  { name: 'Settings', items: [{ href: '/account/checks', name: 'Confirm who you are', icon: 'check' }, { href: '/account/profile', name: 'Edit profile', icon: 'user' }, { href: '/account/look', name: 'Dark mode and text size', icon: 'moon' }, { href: '/account/security', name: 'Sign-in and security', icon: 'shield' }] },
 ];
 export const HELP: Place[] = [
   { href: '/safety', name: 'Stay safe', icon: 'shield' }, { href: '/privacy', name: 'Privacy policy', icon: 'file' }, { href: '/terms', name: 'Terms of service', icon: 'file' },

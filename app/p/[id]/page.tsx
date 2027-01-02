@@ -2,11 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Comments } from '@/components/comments';
+import { CrossPost } from '@/components/cross-post';
 import { PostCard } from '@/components/post-card';
 import { TeamButton } from '@/components/tools';
 import { postPath } from '@/lib/catalog';
 import { getComments, getPost, isTeam } from '@/lib/data';
+import { siteOf } from '@/lib/social';
 import { photoUrl } from '@/lib/supabase/config';
+import { myId } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: PageProps<'/p/[id]'>): Promise<Metadata> {
   const post = await getPost((await params).id);
@@ -16,17 +19,19 @@ export async function generateMetadata({ params }: PageProps<'/p/[id]'>): Promis
   return { title, description, openGraph: { title, description, images: post.poster ?? post.photos[0] ? [photoUrl(post.poster ?? post.photos[0])] : undefined } };
 }
 
-export default async function PostPage({ params }: PageProps<'/p/[id]'>) {
+export default async function PostPage({ params, searchParams }: PageProps<'/p/[id]'>) {
   const post = await getPost((await params).id);
   if (!post) notFound();
   if (post.kind !== 'update') redirect(postPath(post));
-  const [comments, team] = await Promise.all([getComments(post.id), isTeam()]);
+  const [comments, team, id, { new: fresh }] = await Promise.all([getComments(post.id), isTeam(), myId(), searchParams]);
   return (
     <div className="column page">
       <p><Link href="/">Back to the feed</Link></p>
       <h1 className="sr">Post by {post.author.name}</h1>
       {post.status === 'hidden' && <p className="notice notice-bad">Portal has hidden this post while we look into a report.</p>}
+      {id === post.author.id && <CrossPost path={postPath(post)} words={post.body} fresh={Boolean(fresh)} />}
       <PostCard post={post} first open />
+      {post.source && <p><a href={post.source} target="_blank" rel="noreferrer nofollow ugc">See it on {siteOf(post.source)} too</a></p>}
       <section className="talk" id="comments">
         <h2>Comments</h2>
         <Comments postId={post.id} owner={post.author.id} initial={comments} />

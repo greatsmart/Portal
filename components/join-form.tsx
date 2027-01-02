@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { signUp } from '@/app/actions';
 import { ageFrom } from '@/lib/age';
 import { ActionForm, Submit } from './form';
@@ -12,7 +12,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  * Joining starts with a date of birth, checked on this device. A child under 13 stops here: nothing they typed
  * is sent or stored anywhere.
  */
-export function JoinForm({ next }: { next: string }) {
+export function JoinForm({ next, human }: { next: string; human: ReactNode }) {
   const [born, setBorn] = useState('');
   const [step, setStep] = useState<'age' | 'child' | 'teen' | 'adult'>('age');
   const [error, setError] = useState('');
@@ -63,6 +63,7 @@ export function JoinForm({ next }: { next: string }) {
     <ActionForm action={signUp} className="stack" draft="join">
       <p className="quiet step">Step 2 of 2</p>
       <h2 ref={title} tabIndex={-1} className="sr">Your details</h2>
+      {human}
       <input type="hidden" name="next" value={next} />
       <input type="hidden" name="born" value={born} />
       <label className="field"><span className="label">Your name or business name</span><input name="name" autoComplete="name" required minLength={2} maxLength={60} /></label>

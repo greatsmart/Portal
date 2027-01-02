@@ -35,6 +35,7 @@ export default async function Account() {
     ['/account/plan', 'card', 'Your plan', 'What you have now, and what is coming', 'blue'],
   ];
   const settings: typeof tools = [
+    ['/account/checks', 'check', 'Confirm who you are', 'Your phone number and identity check', 'teal'],
     ['/account/look', 'moon', 'Dark mode and text size', 'How Portal looks on this device', 'teal'],
     ['/account/security', 'shield', 'Sign-in and security', 'Two-step sign-in, password and devices', 'teal'],
   ];

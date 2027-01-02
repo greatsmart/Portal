@@ -37,6 +37,7 @@ export default function Terms() {
       <h2>Deals and reviews</h2>
       <ul>
         <li>A deal on Portal is a written record of what two people agreed. Portal is not part of it, and does not take, hold or check the money.</li>
+        <li>If a deal looks unusual, we can pause its record while a person looks at it. That doesn’t close your account, and we tell you on the deal.</li>
         <li>Only confirm a deal as finished when you have what you agreed. Don’t record deals that didn’t happen.</li>
         <li>Only someone who finished a deal with you can review you, and you can’t pay to remove a review.</li>
         <li>You must follow the laws of the country you are in, including tax and any licence your work needs.</li>
@@ -51,7 +52,7 @@ export default function Terms() {
       <h2>When rules are broken</h2>
       <p>We can hide posts and videos, delete comments, remove a badge or close an account. We may share information with the police when the law requires it.</p>
       <h2>Leaving</h2>
-      <p>You can <Link href="/account/delete">delete your account</Link> at any time, without asking us. Money questions are in the <Link href="/refunds">refund policy</Link>.</p>
+      <p>You can <Link href="/account/delete">delete your account</Link> at any time, without asking us. If you have made deals, the law can require us to keep those records for some years. They stay closed away, and your page is gone. Money questions are in the <Link href="/refunds">refund policy</Link>.</p>
       <p>Nothing here takes away rights that the law gives you.</p>
     </Policy>
   );

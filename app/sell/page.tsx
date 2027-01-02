@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ListingForm } from '@/components/listing-form';
+import { PhoneFirst } from '@/components/phone-first';
 import { PostTabs } from '@/components/posts';
 import { requireMe } from '@/lib/guard';
 
@@ -12,6 +13,7 @@ export default async function Sell() {
       <PostTabs now="sell" />
       <h1>Post a listing</h1>
       <p className="lead">Posting is free. Buyers message you directly.</p>
+      <PhoneFirst />
       <ListingForm userId={person.id} home={person} />
     </div>
   );

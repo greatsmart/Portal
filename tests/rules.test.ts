@@ -10,14 +10,22 @@ assert.match(env.API_URL, /127\.0\.0\.1|localhost/, 'these tests only run agains
 const open = (key: string = env.ANON_KEY) => createClient(env.API_URL, key, { auth: { persistSession: false } });
 const sql = (query: string) => execFileSync('psql', [env.DB_URL, '-qtAc', query], { encoding: 'utf8' }).trim();
 
-type Someone = { id: string; db: SupabaseClient };
-async function join(name: string): Promise<Someone> {
+const server = open(env.SERVICE_ROLE_KEY);
+type Someone = { id: string; db: SupabaseClient; session: string };
+/** What the site writes down when someone signs in or makes a deal. */
+const visit = async (who: Someone, device: string = crypto.randomUUID(), ip = '102.89.1.1') =>
+  assert.ifError((await server.rpc('note_session', { person: who.id, session: who.session, ip, device, agent: 'Test' })).error);
+/** Someone new, with a proved phone number unless `phone` is false. */
+async function join(name: string, phone: unknown = true): Promise<Someone> {
   const db = open();
   const { data, error } = await db.auth.signUp({
     email: `${crypto.randomUUID()}@example.com`, password: 'a-long-password', options: { data: { name, age: 'adult' } },
   });
   assert.ifError(error);
-  return { id: data.user!.id, db };
+  const who = { id: data.user!.id, db, session: JSON.parse(atob(data.session!.access_token.split('.')[1])).session_id as string };
+  if (phone !== false) sql(`insert into private.phone_claims (key, user_id) values (gen_random_uuid(), '${who.id}')`);
+  await visit(who);
+  return who;
 }
 /** The code an authenticator app would show. */
 function codeFor(secret: string) {
@@ -38,7 +46,7 @@ const home = { category: 'homes_rent', title: 'Two-bedroom flat', description: '
 let seller: Someone, buyer: Someone, stranger: Someone, team: Someone;
 const guest = open();
 before(async () => {
-  [seller, buyer, stranger, team] = await Promise.all(['Seller', 'Buyer', 'Stranger', 'Team'].map(join));
+  [seller, buyer, stranger, team] = await Promise.all(['Seller', 'Buyer', 'Stranger', 'Team'].map((name) => join(name)));
   sql(`insert into private.admins values ('${team.id}')`);
   await useTwoStep(team);
   // A crowd, for the limits that count people.
@@ -56,7 +64,7 @@ async function talk(a: Someone, b: Someone) {
   assert.ifError((await a.db.from('messages').insert({ conversation_id: chat, body: 'Is it free?' })).error);
   assert.ifError((await b.db.from('messages').insert({ conversation_id: chat, body: 'Yes it is.' })).error);
 }
-const offer = (other: Someone, extra = {}) => ({ other: other.id, i_sell: true, listing: null, title: 'Tiling job', amount: 50000, currency: 'NGN', terms: '', starts_at: null, ...extra });
+const offer = (other: Someone, extra = {}) => ({ other: other.id, i_sell: true, listing: null, title: 'Tiling job', amount: 50000, currency: 'NGN', terms: '', starts_at: null, key: crypto.randomUUID(), ...extra });
 const answer = (who: Someone, id: string, say: string) => who.db.rpc('answer_deal', { deal: id, answer: say });
 async function deal(from: Someone, to: Someone) {
   const { data, error } = await from.db.rpc('propose_deal', offer(to));
@@ -142,13 +150,22 @@ test('reports are seen by the team and their author only', async () => {
   assert.equal((await team.db.from('reports').select('id').eq('listing_id', id)).data?.length, 1);
 });
 
-test('photos go only into your own folder', async () => {
+test('nobody writes to file storage directly, and waiting and identity files are private', async () => {
   const file = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' });
-  assert.ifError((await seller.db.storage.from('photos').upload(`${seller.id}/a.webp`, file)).error);
-  assert.ok((await buyer.db.storage.from('photos').upload(`${seller.id}/b.webp`, file)).error);
-  assert.ok((await seller.db.storage.from('photos').upload(`${seller.id}/a.html`, new Blob(['<b>'], { type: 'text/html' }))).error);
+  for (const bucket of ['photos', 'videos', 'incoming', 'identity']) {
+    assert.ok((await seller.db.storage.from(bucket).upload(`${seller.id}/a.webp`, file)).error, bucket);
+    assert.ok((await seller.db.storage.from(bucket).createSignedUploadUrl(`${seller.id}/b.webp`)).error, bucket);
+  }
+  assert.ifError((await server.storage.from('photos').upload(`${seller.id}/a.webp`, file)).error);
   await buyer.db.storage.from('photos').remove([`${seller.id}/a.webp`]);
   assert.equal((await seller.db.storage.from('photos').list(seller.id)).data?.length, 1);
+  assert.ifError((await server.storage.from('identity').upload(`${seller.id}/id.jpg`, new Blob(['x'], { type: 'image/jpeg' }))).error);
+  for (const who of [guest, buyer.db, seller.db]) {
+    assert.ok((await who.storage.from('identity').download(`${seller.id}/id.jpg`)).error);
+    assert.ok((await who.storage.from('identity').createSignedUrl(`${seller.id}/id.jpg`, 60)).error);
+  }
+  assert.ok((await team.db.storage.from('identity').createSignedUrl(`${seller.id}/id.jpg`, 60)).data?.signedUrl);
+  assert.equal((await fetch(`${env.API_URL}/storage/v1/object/public/identity/${seller.id}/id.jpg`)).ok, false);
 });
 
 test('posting has a daily limit', async () => {
@@ -282,10 +299,6 @@ test('reels use your own files, and tag only your own listing', async () => {
   refused(await buyer.db.from('posts').insert({ video: `${buyer.id}/a.mp4`, poster: `${buyer.id}/a.webp`, tagged_id: id }));
   refused(await seller.db.from('posts').insert({ video: mine.video }));
   refused(await seller.db.from('posts').insert({ ...mine, takes: 50 }));
-  const file = new Blob(['x'], { type: 'video/mp4' });
-  assert.ifError((await seller.db.storage.from('videos').upload(`${seller.id}/${crypto.randomUUID()}.mp4`, file)).error);
-  refused(await seller.db.storage.from('videos').upload(`${buyer.id}/${crypto.randomUUID()}.mp4`, file));
-  refused(await seller.db.storage.from('videos').upload(`${seller.id}/a.html`, new Blob(['x'], { type: 'text/html' })));
   assert.ok(await post(seller, { category: 'roommates' }));
 });
 
@@ -302,7 +315,7 @@ test('votes are private, count once and can change', async () => {
   refused(await voter.db.from('votes').insert({ post_id: id, take: true, user_id: stranger.id }));
   refused(await guest.from('votes').insert({ post_id: id, take: true }));
   assert.equal((await seller.db.from('votes').select('*').eq('post_id', id)).data?.length, 0);
-  const [author, leaver] = await Promise.all(['Author', 'Leaver'].map(join));
+  const [author, leaver] = await Promise.all(['Author', 'Leaver'].map((name) => join(name)));
   const own = await author.db.from('posts').insert({ video: `${author.id}/c.mp4`, poster: `${author.id}/c.webp` }).select('id').single();
   await author.db.from('blocks').insert({ blocked_id: leaver.id });
   refused(await leaver.db.from('votes').insert({ post_id: own.data!.id, take: true }));
@@ -314,7 +327,7 @@ test('votes are private, count once and can change', async () => {
 });
 
 test('tagging tells the person once, unless one has blocked the other', async () => {
-  const [writer, friend, wary] = await Promise.all(['Writer', 'Friend', 'Wary'].map(join));
+  const [writer, friend, wary] = await Promise.all(['Writer', 'Friend', 'Wary'].map((name) => join(name)));
   const handle = (who: Someone) => sql(`select handle from profiles where id='${who.id}'`);
   await wary.db.from('blocks').insert({ blocked_id: writer.id });
   const body = `Hi @${handle(friend)} and @${handle(friend).toUpperCase()}, also @${handle(wary)} and @${handle(writer)}`;
@@ -336,8 +349,9 @@ test('gadgets have a condition from a fixed list', async () => {
 });
 
 test('phone numbers are hidden, and members can open only so many a day', async () => {
-  const [owner, collector] = await Promise.all(['Phone owner', 'Collector'].map(join));
-  assert.ifError((await owner.db.from('profiles').update({ phone: '+2348031234567' }).eq('id', owner.id)).error);
+  const [owner, collector] = await Promise.all(['Phone owner', 'Collector'].map((name) => join(name)));
+  refused(await owner.db.from('profiles').update({ phone: '+2348031234567' }).eq('id', owner.id).select('id'));
+  sql(`update public.profiles set phone = '+2348031234567' where id = '${owner.id}'`);
   refused(await guest.from('profiles').select('phone').eq('id', owner.id));
   refused(await collector.db.from('profiles').select('phone').eq('id', owner.id));
   refused(await collector.db.from('profiles').select('id').like('phone', '+234%'));
@@ -368,9 +382,9 @@ test('team tools need the two-step code', async () => {
 
 test('a password alone gets nowhere when two-step sign-in is on', async () => {
   const email = `two-${crypto.randomUUID()}@example.com`;
-  const db = open();
-  const { data } = await db.auth.signUp({ email, password: 'a-long-password', options: { data: { name: 'Two step', age: 'adult' } } });
-  const me = { id: data.user!.id, db };
+  const me = await join('Two step');
+  const { db } = me;
+  sql(`update auth.users set email = '${email}' where id = '${me.id}'`);
   const id = await post(me);
   await useTwoStep(me);
   assert.ifError((await db.from('listings').update({ price: 1000 }).eq('id', id)).error);
@@ -447,7 +461,7 @@ test('one person cannot start chats with everyone', async () => {
 });
 
 test('blocking ends following both ways, and stops it coming back', async () => {
-  const [a, b] = await Promise.all(['Blocker', 'Follower'].map(join));
+  const [a, b] = await Promise.all(['Blocker', 'Follower'].map((name) => join(name)));
   await b.db.from('follows').insert({ seller_id: a.id });
   await a.db.from('follows').insert({ seller_id: b.id });
   assert.ifError((await a.db.from('blocks').insert({ blocked_id: b.id })).error);
@@ -455,13 +469,15 @@ test('blocking ends following both ways, and stops it coming back', async () => 
   refused(await b.db.from('follows').insert({ seller_id: a.id }).select('*'));
 });
 
-test('an upload ticket works once, in your own folder only', async () => {
-  const mine = await buyer.db.storage.from('photos').createSignedUploadUrl(`${buyer.id}/ticket.png`);
-  assert.ifError(mine.error);
-  const file = new Blob(['x'], { type: 'image/png' });
-  assert.ifError((await guest.storage.from('photos').uploadToSignedUrl(mine.data!.path, mine.data!.token, file)).error);
-  assert.ok((await guest.storage.from('photos').uploadToSignedUrl(mine.data!.path, mine.data!.token, file)).error);
-  assert.ok((await buyer.db.storage.from('photos').createSignedUploadUrl(`${seller.id}/ticket.png`)).error);
+test('an upload ticket is given by the server, works once and is limited', async () => {
+  const me = await join('Uploader');
+  refused(await me.db.rpc('start_upload', { person: me.id, bucket: 'photos' }));
+  const got = await Promise.all(Array.from({ length: 22 }, () => server.rpc('start_upload', { person: me.id, bucket: 'videos' })));
+  assert.equal(got.filter((g) => g.data === true).length, 20);
+  const { data } = await server.storage.from('incoming').createSignedUploadUrl(`${me.id}/ticket.png`);
+  const put = () => fetch(`${env.API_URL}/storage/v1/object/upload/sign/incoming/${me.id}/ticket.png?token=${data!.token}`, { method: 'PUT', headers: { 'content-type': 'image/png' }, body: 'x' });
+  assert.equal((await put()).ok, true, 'the browser needs no key to use a ticket');
+  assert.equal((await put()).ok, false);
 });
 
 test('Navon answers members only, 20 questions a day', async () => {
@@ -489,7 +505,7 @@ test('a listing says where it is, and only lessons and online work can be everyw
 });
 
 test('a deal needs both people, and only the buyer can finish it', async () => {
-  const [a, b, c] = await Promise.all(['Maker', 'Payer', 'Nosy'].map(join));
+  const [a, b, c] = await Promise.all(['Maker', 'Payer', 'Nosy'].map((name) => join(name)));
   refused(await a.db.rpc('propose_deal', offer(b)));
   await talk(b, a);
   refused(await a.db.rpc('propose_deal', offer(b, { listing: await post(seller) })));
@@ -532,7 +548,7 @@ test('slow answers count while they wait', async () => {
 });
 
 test('saved searches are private and alert only for real matches', async () => {
-  const [looker, maker, wary] = await Promise.all(['Looker', 'Maker', 'Wary'].map(join));
+  const [looker, maker, wary] = await Promise.all(['Looker', 'Maker', 'Wary'].map((name) => join(name)));
   const search = { categories: ['homes_rent'], country: 'GH', city: 'accra', currency: 'GHS', max_price: 1000 };
   for (const who of [looker, wary]) assert.ifError((await who.db.from('saved_searches').insert(search)).error);
   await wary.db.from('blocks').insert({ blocked_id: maker.id });
@@ -560,7 +576,7 @@ test('saved searches are private and alert only for real matches', async () => {
 });
 
 test('sellers see how their week went, and nobody else does', async () => {
-  const [shop, fan] = await Promise.all(['Shop', 'Fan'].map(join));
+  const [shop, fan] = await Promise.all(['Shop', 'Fan'].map((name) => join(name)));
   const id = await post(shop);
   const see = (visitor: string, listing: string | null = id) => guest.rpc('note_visit', { seller: shop.id, listing, visitor: visitor.repeat(32) });
   for (const v of ['a', 'a', 'b', 'z']) assert.ifError((await see(v)).error);
@@ -582,7 +598,7 @@ test('daily emails go only to people who asked, once, and only through the serve
   const server = open(env.SERVICE_ROLE_KEY);
   // Earlier runs of these tests may have left some waiting.
   sql('delete from public.email_choices');
-  const [reader, quiet, maker] = await Promise.all(['Reader', 'Quiet', 'Maker'].map(join));
+  const [reader, quiet, maker] = await Promise.all(['Reader', 'Quiet', 'Maker'].map((name) => join(name)));
   for (const who of [reader, quiet]) await who.db.from('saved_searches').insert({ words: 'accordion' });
   assert.ifError((await reader.db.from('email_choices').insert({ matches: true, weekly: true })).error);
   refused(await reader.db.from('email_choices').insert({ matches: true, user_id: quiet.id }).select('user_id'));
@@ -677,4 +693,217 @@ test('people cancel their own plan and nobody else can start, read or cancel it'
   refused(await me.db.from('subscriptions').update({ price: 1 }).eq('user_id', me.id).select('user_id'));
   assert.equal((await me.db.from('subscriptions').update(now).eq('user_id', me.id).select('user_id')).data?.length, 1);
   refused(await me.db.from('subscriptions').update({ cancelled_at: null }).eq('user_id', me.id).select('user_id'));
+});
+
+// One person, one account ------------------------------------------------------------------------------
+
+test('one Gmail inbox opens one account, however it is written', async () => {
+  const stem = `a${Date.now()}`;
+  const make = (email: string) => open().auth.signUp({ email, password: 'a-long-password', options: { data: { name: 'Gmail', age: 'adult' } } });
+  assert.ifError((await make(`${stem}x@gmail.com`)).error);
+  for (const email of [`${stem}.x@gmail.com`, `${stem}x+two@gmail.com`, `${stem}x@googlemail.com`, `${stem.toUpperCase()}X@gmail.com`]) assert.ok((await make(email)).error, email);
+  assert.equal(sql(`select count(*) from auth.users where email like '${stem}%'`), '1');
+});
+
+const codeTo = (who: Someone, phone: string, code = 'right') => server.rpc('reserve_code', { person: who.id, phone, code }).then((r) => r.data);
+const useCode = (who: Someone, code: string) => server.rpc('use_code', { person: who.id, code }).then((r) => r.data);
+const number = () => `+23480${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+
+test('a phone number belongs to one account for good, even after that account is deleted', async () => {
+  const [first, second] = await Promise.all([join('First', false), join('Second', false)]);
+  refused(await first.db.rpc('reserve_code', { person: first.id, phone: number(), code: 'x' }));
+  refused(await first.db.rpc('use_code', { person: first.id, code: 'x' }));
+  assert.equal((await first.db.from('listings').insert(home)).error?.hint, 'phone_needed');
+  assert.equal((await first.db.rpc('open_conversation', { other: seller.id })).error?.hint, 'phone_needed');
+  const phone = number();
+  assert.equal(await codeTo(first, phone), 'ok');
+  assert.equal(await codeTo(second, phone), 'ok', 'two people may both be asked, but only one can win');
+  assert.deepEqual((await Promise.all([useCode(first, 'right'), useCode(second, 'right')])).sort(), ['ok', 'taken']);
+  const owner = sql(`select user_id from private.phone_claims where key = private.scramble('${phone}')`) === first.id ? first : second;
+  const other = owner === first ? second : first;
+  await post(owner);
+  assert.ifError((await owner.db.rpc('hide_my_phone')).error);
+  assert.equal(sql(`select phone is null from public.profiles where id = '${owner.id}'`), 't');
+  assert.equal(await codeTo(other, phone), 'taken');
+  assert.ifError((await owner.db.rpc('delete_my_account')).error);
+  assert.equal(await codeTo(other, phone), 'taken');
+  assert.equal(sql(`select count(*) from private.phone_claims where key like '%${phone.slice(1)}%'`), '0', 'the number itself is not kept');
+});
+
+test('three codes an hour for each number and each email, whoever asks', async () => {
+  const people = await Promise.all(['A', 'B', 'C', 'D'].map((name) => join(`Coder ${name}`, false)));
+  const phone = number();
+  assert.deepEqual((await Promise.all(people.map((who) => codeTo(who, phone)))).sort(), ['ok', 'ok', 'ok', 'too_many']);
+  const one = await join('Many numbers', false);
+  assert.deepEqual((await Promise.all([1, 2, 3, 4].map(() => codeTo(one, number())))).sort(), ['ok', 'ok', 'ok', 'too_many']);
+});
+
+test('a code can be guessed five times and then it is dead', async () => {
+  const me = await join('Guesser', false);
+  await codeTo(me, number());
+  assert.deepEqual(await Promise.all([1, 2, 3, 4, 5].map((i) => useCode(me, `no${i}`))), Array(5).fill('wrong'));
+  assert.equal(await useCode(me, 'right'), 'old');
+});
+
+test('a script is noticed, and stopped only at a speed no person reaches', async () => {
+  const bot = await join('Bot');
+  const posts = (await bot.db.from('posts').insert(Array.from({ length: 10 }, (_, i) => ({ body: `One ${i}` }))).select('id')).data!;
+  assert.equal(sql(`select count(*) from private.flags where user_id = '${bot.id}'`), '0');
+  for (const { id } of posts.slice(0, 8)) await bot.db.from('comments').insert({ post_id: id, body: 'Nice' });
+  assert.equal(sql(`select kind from private.flags where user_id = '${bot.id}' and kind = 'fast'`), 'fast');
+  assert.equal(sql(`select closed from public.profiles where id = '${bot.id}'`), 'f', 'flagged, not locked');
+  const burst = await Promise.all(Array.from({ length: 40 }, () => bot.db.from('comments').insert({ post_id: posts[0].id, body: 'Nice' })));
+  assert.ok(burst.some((b) => b.error?.hint === 'too_fast' || b.error?.hint === 'too_many'));
+});
+
+// Deals, holds and payments ---------------------------------------------------------------------------------
+
+const act = (who: Someone, action: string, target: string, yes = true) => who.db.rpc('team_action', { action, target, yes });
+const stand = (id: string) => sql(`select status || ' ' || on_hold from public.deals where id = '${id}'`);
+
+test('the same deal sent twice at once is one deal, and two answers at once count once', async () => {
+  const [a, b] = await Promise.all([join('Twice A'), join('Twice B')]);
+  await talk(a, b);
+  const same = offer(b);
+  const ids = (await Promise.all([1, 2, 3, 4].map(() => a.db.rpc('propose_deal', same)))).map((r) => r.data);
+  assert.equal(new Set(ids).size, 1);
+  const results = await Promise.all([1, 2, 3, 4].map(() => answer(b, ids[0], 'accept')));
+  assert.equal(results.filter((r) => !r.error).length, 1);
+});
+
+test('two accounts on one phone wait for the team, and a real customer loses nothing', async () => {
+  const [a, b, c] = await Promise.all([join('Same A'), join('Same B'), join('Same C')]);
+  await talk(a, b);
+  const device = crypto.randomUUID();
+  await visit(a, device); await visit(b, device);
+  const { data: id } = await a.db.rpc('propose_deal', offer(b));
+  assert.equal(stand(id), 'proposed true');
+  assert.ifError((await answer(b, id, 'accept')).error);
+  assert.equal(stand(id), 'proposed true', 'the answer is kept, and nothing moves yet');
+  refused(await c.db.rpc('review_queue'));
+  refused(await act(a, 'decide_deal', id));
+  const waiting = (await team.db.rpc('review_queue')).data.deals.find((d: { id: string }) => d.id === id);
+  assert.ok(waiting.reasons.includes('same_device') && waiting.facts.length === 2 && waiting.facts[0].ip === '102.89.1.1');
+  assert.ifError((await act(team, 'decide_deal', id)).error);
+  assert.equal(stand(id), 'agreed false', 'the kept answer counts by itself');
+  assert.ifError((await answer(b, id, 'done')).error);
+  assert.equal(stand(id), 'done false', 'not held a second time');
+});
+
+test('a deal made without going through the site is held, and a stopped deal is cancelled', async () => {
+  const [a, b] = await Promise.all([join('Direct A'), join('Direct B')]);
+  await talk(a, b);
+  sql(`delete from private.session_facts where user_id = '${a.id}'`);
+  const { data: id } = await a.db.rpc('propose_deal', offer(b));
+  assert.equal(stand(id), 'proposed true');
+  assert.ifError((await act(team, 'decide_deal', id, false)).error);
+  assert.equal(stand(id), 'cancelled false');
+  refused(await answer(b, id, 'accept'));
+});
+
+test('many phones on one internet address is normal and holds nothing', async () => {
+  const [a, b] = await Promise.all([join('Cafe A'), join('Cafe B')]);
+  await talk(a, b);
+  const { data: id } = await a.db.rpc('propose_deal', offer(b));
+  assert.equal(stand(id), 'proposed false');
+});
+
+test('a big deal needs an identity check, and only another team member can give it', async () => {
+  const [a, b] = await Promise.all([join('Big A'), join('Big B')]);
+  await talk(a, b);
+  const big = offer(b, { amount: 9000000 });
+  assert.equal((await a.db.rpc('propose_deal', big)).error?.hint, 'identity_needed');
+  const paths = (who: Someone) => ({ legal_name: 'Ada Example', kind: 'passport', document: `${who.id}/one.jpg`, face: `${who.id}/two.jpg` });
+  assert.equal((await a.db.rpc('send_identity', paths(a))).error?.hint, 'photos_needed');
+  for (const who of [a, b]) {
+    for (const name of ['one', 'two']) await server.storage.from('identity').upload(`${who.id}/${name}.jpg`, new Blob(['x'], { type: 'image/jpeg' }));
+    assert.ifError((await who.db.rpc('send_identity', paths(who))).error);
+  }
+  refused(await a.db.rpc('send_identity', { ...paths(a), document: `${b.id}/one.jpg` }));
+  refused(await act(a, 'confirm_identity', a.id));
+  refused(await a.db.rpc('open_identity', { person: b.id }));
+  assert.equal((await team.db.rpc('open_identity', { person: a.id })).data[0].legal_name, 'Ada Example');
+  assert.ifError((await act(team, 'confirm_identity', a.id)).error);
+  assert.ifError((await act(team, 'confirm_identity', b.id)).error);
+  const { data: id, error } = await a.db.rpc('propose_deal', big);
+  assert.ifError(error);
+  assert.equal(stand(id), 'proposed false');
+  assert.ifError((await answer(b, id, 'accept')).error);
+});
+
+test('nobody is charged twice, and a wrong amount waits for the team', async () => {
+  const me = await join('Plan payer');
+  const start = (key: string = crypto.randomUUID(), amount = 5000) => server.rpc('start_payment', { person: me.id, purpose: 'plan', amount, currency: 'NGN', key }).then((r) => r.data as string);
+  const settle = (event: string, reference: string, amount = 5000) => server.rpc('settle_payment', { event, reference, amount, currency: 'NGN' }).then((r) => r.data);
+  refused(await me.db.rpc('start_payment', { person: me.id, purpose: 'plan', amount: 1, currency: 'NGN', key: crypto.randomUUID() }));
+  refused(await me.db.rpc('settle_payment', { event: 'x', reference: crypto.randomUUID(), amount: 1, currency: 'NGN' }));
+  const ids = await Promise.all([start(), start(), start()]);
+  assert.equal(new Set(ids).size, 1, 'three taps, one payment');
+  const event = crypto.randomUUID();
+  assert.deepEqual((await Promise.all([settle(event, ids[0]), settle(event, ids[0]), settle(event, ids[0])])).sort(), ['again', 'again', 'paid']);
+  const renews = sql(`select renews_on from public.subscriptions where user_id = '${me.id}'`);
+  assert.equal(await settle(crypto.randomUUID(), ids[0]), 'refund');
+  assert.equal(sql(`select renews_on from public.subscriptions where user_id = '${me.id}'`), renews);
+  const next = await start();
+  assert.notEqual(next, ids[0]);
+  assert.equal(await settle(crypto.randomUUID(), next, 50), 'held');
+  assert.equal(await start(), next, 'a held payment blocks a second one');
+  assert.ifError((await act(team, 'decide_payment', next, false)).error);
+  assert.equal(sql(`select status from private.payments where id = '${next}'`), 'refund');
+});
+
+// Leaving and signing out ---------------------------------------------------------------------------------------
+
+test('leaving keeps the records the law asks for, hides the person, and lets go when the time is up', async () => {
+  const [a, b] = await Promise.all([join('Keeper'), join('Other side')]);
+  await talk(a, b);
+  const id = await deal(a, b);
+  const listing = await post(a);
+  assert.ifError((await a.db.rpc('delete_my_account')).error);
+  refused(await a.db.from('deals').select('id'));
+  assert.deepEqual((await guest.from('profiles').select('name, closed').eq('id', a.id).single()).data, { name: 'Deleted account', closed: true });
+  refused(await guest.from('listings').select('id').eq('id', listing));
+  assert.equal((await b.db.from('deals').select('seller_name').eq('id', id).single()).data?.seller_name, 'Keeper', 'the other person keeps their receipt');
+  assert.equal(sql(`select keep_until from private.left_people where user_id = '${a.id}'`), `${new Date().getUTCFullYear() + 7}-12-31`);
+  assert.equal(sql(`select count(*) from public.messages where sender_id = '${a.id}'`), '0');
+  assert.match(sql(`select email from auth.users where id = '${a.id}'`), /@left\.invalid$/);
+  sql(`update private.left_people set keep_until = current_date - 1 where user_id = '${a.id}'`);
+  assert.ifError((await server.rpc('daily_upkeep')).error);
+  assert.equal(sql(`select count(*) from auth.users where id = '${a.id}'`), '0');
+  assert.ok((await server.rpc('chores')).data.some((c: { folder: string }) => c.folder === a.id));
+});
+
+test('someone under investigation can’t erase the evidence by leaving', async () => {
+  const bad = await join('Runner');
+  const listing = await post(bad);
+  const { data: report } = await buyer.db.from('reports').insert({ profile_id: bad.id, reason: 'scam' }).select('id').single();
+  assert.ifError((await bad.db.rpc('delete_my_account')).error);
+  assert.equal(sql(`select count(*) from public.listings where id = '${listing}'`), '1');
+  refused(await guest.from('listings').select('id').eq('id', listing));
+  await server.rpc('daily_upkeep');
+  assert.equal(sql(`select count(*) from public.listings where id = '${listing}'`), '1');
+  assert.ifError((await act(team, 'legal_hold', bad.id)).error);
+  assert.ifError((await act(team, 'resolve_report', report!.id)).error);
+  await server.rpc('daily_upkeep');
+  assert.equal(sql(`select count(*) from public.listings where id = '${listing}'`), '1', 'the legal hold still counts');
+  assert.ifError((await act(team, 'legal_hold', bad.id, false)).error);
+  await server.rpc('daily_upkeep');
+  assert.equal(sql(`select count(*) from auth.users where id = '${bad.id}'`), '0');
+});
+
+test('a new password signs out every device at once', async () => {
+  const me = await join('New password');
+  const email = sql(`select email from auth.users where id = '${me.id}'`);
+  const other = open();
+  assert.ifError((await other.auth.signInWithPassword({ email, password: 'a-long-password' })).error);
+  await me.db.auth.updateUser({ password: 'another-long-password', current_password: 'a-long-password' });
+  refused(await me.db.from('posts').insert({ body: 'Still here?' }).select('id'));
+  refused(await other.from('posts').insert({ body: 'Still here?' }).select('id'));
+  assert.ok((await other.auth.refreshSession()).error);
+  assert.ifError((await open().auth.signInWithPassword({ email, password: 'another-long-password' })).error);
+});
+
+test('a post can point only to a known social site', async () => {
+  for (const source of ['http://tiktok.com/@a/video/1', 'https://tiktok.com.evil.com/a', 'javascript:alert(1)', 'https://evil.com/?https://www.tiktok.com/a']) refused(await seller.db.from('posts').insert({ body: 'Look', source }).select('id'));
+  assert.ifError((await seller.db.from('posts').insert({ body: 'Look', source: 'https://www.tiktok.com/@a/video/123' })).error);
 });

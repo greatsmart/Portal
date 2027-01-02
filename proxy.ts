@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { tooMany } from '@/lib/pace';
+import { SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { SUPABASE_KEY } from '@/lib/supabase/key';
 import { locked } from '@/lib/supabase/cookies';
+import { visitorIp } from '@/lib/visitor-ip';
 
 /** Tells the browser to run only scripts we sent with this page, and to talk only to us and our database. */
 function rules(nonce: string, secure: boolean) {
@@ -23,8 +26,17 @@ function rules(nonce: string, secure: boolean) {
   ].join('; ');
 }
 
+const slowDown = () => new NextResponse('Too many requests. Wait a few seconds, then try again.', { status: 429, headers: { 'Retry-After': '10' } });
+
 // Sets the security rules for each page, and keeps people signed in by refreshing their session before it loads.
 export async function proxy(request: NextRequest) {
+  // With Cloudflare in front, requests that go round it are turned away. Vercel's own daily job has its own secret.
+  const edge = process.env.EDGE_KEY;
+  if (edge && request.nextUrl.pathname !== '/api/daily' && request.headers.get('x-edge-key') !== edge) return new NextResponse('Not found', { status: 404 });
+  request.headers.delete('x-edge-key');
+  // Very loose, because thousands of people on one mobile network can share an address. It only stops a flood.
+  const ip = visitorIp(request.headers);
+  if (ip && tooMany(`ip:${ip}`, 2000, 10)) return slowDown();
   const csp = rules(btoa(crypto.randomUUID()), request.nextUrl.protocol === 'https:');
   request.headers.set('Content-Security-Policy', csp);
   const next = () => {
@@ -46,7 +58,9 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  // The tighter limit follows the person, so nobody pays for what a neighbour does.
+  if (data && tooMany(`person:${data.claims.sub}`, 200, 10)) return slowDown();
   return response;
 }
 

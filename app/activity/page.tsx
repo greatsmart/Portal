@@ -10,7 +10,7 @@ import type { Alert } from '@/lib/types';
 export const metadata: Metadata = { title: 'Activity' };
 
 function what({ kind, post, comment, deal }: Alert) {
-  if (kind === 'deal') return deal ? `${{ proposed: 'sent you a deal to accept', agreed: 'accepted the deal', done: 'and you finished a deal', declined: 'declined the deal', cancelled: 'cancelled the deal' }[deal.status]}: ${deal.title}` : 'changed a deal';
+  if (kind === 'deal') return deal ? deal.on_hold ? `and you have a deal that our team is checking: ${deal.title}` : `${{ proposed: 'sent you a deal to accept', agreed: 'accepted the deal', done: 'and you finished a deal', declined: 'declined the deal', cancelled: 'cancelled the deal' }[deal.status]}: ${deal.title}` : 'changed a deal';
   if (kind === 'match') return post?.listing ? `posted something you are looking for: ${post.listing.title}` : 'posted something you were looking for. It is no longer available';
   if (kind === 'follow' || !post) return 'followed you';
   const about = post.listing ? `“${post.listing.title}”` : post.request ? `“${post.request.title}”` : 'your post';

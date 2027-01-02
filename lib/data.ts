@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import type { ReviewQueue } from './identity';
 import type { Category } from './catalog';
 import { CAMPUSES, GROUPS, isId, pieces, type Campus } from './catalog';
 import { cityKey, currencyOf } from './places';
@@ -20,7 +21,7 @@ const LISTING = `${LISTING_BRIEF}, seller_id, status, created_at,
 const REQUEST_BRIEF = 'id, category, title, details, budget, currency, area, city, country';
 const REQUEST = `${REQUEST_BRIEF}, buyer_id, status, created_at,
   buyer:profiles!requests_buyer_id_fkey(${PERSON}), post:posts!posts_request_id_fkey(id)`;
-const POST = `id, kind, body, photos, video, poster, takes, runs, status, likes, comments, created_at,
+const POST = `id, kind, body, photos, video, poster, source, takes, runs, status, likes, comments, created_at,
   author:profiles!posts_author_id_fkey(${PERSON}, has_phone, reply_minutes),
   listing:listings!posts_listing_id_fkey(${LISTING_BRIEF}), tagged:listings!posts_tagged_id_fkey(${LISTING_BRIEF}), request:requests!posts_request_id_fkey(${REQUEST_BRIEF})`;
 export const PAGE_SIZE = 18;
@@ -153,7 +154,7 @@ export async function getAlerts(): Promise<Alert[]> {
   if (!isLive) return sampleAlerts;
   return rows(await (await db()).from('alerts').select(`id, kind, seen, created_at,
     actor:profiles!alerts_actor_id_fkey(${PERSON}), comment:comments!alerts_comment_id_fkey(body),
-    post:posts!alerts_post_id_fkey(id, kind, body, listing:listings!posts_listing_id_fkey(id, title), request:requests!posts_request_id_fkey(id, title)), deal:deals!alerts_deal_id_fkey(id, title, status)`)
+    post:posts!alerts_post_id_fkey(id, kind, body, listing:listings!posts_listing_id_fkey(id, title), request:requests!posts_request_id_fkey(id, title)), deal:deals!alerts_deal_id_fkey(id, title, status, on_hold)`)
     .order('id', { ascending: false }).limit(60));
 }
 export async function unseenAlerts(): Promise<number> {
@@ -395,7 +396,7 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
 
 // Deals, searches, reports and menus ----------------------------------------------
 
-const DEAL = `id, proposed_by, title, amount, currency, terms, starts_at, status, created_at, agreed_at, done_at,
+const DEAL = `id, proposed_by, title, amount, currency, terms, starts_at, status, on_hold, seller_name, buyer_name, listed_price, created_at, agreed_at, done_at,
   seller:profiles!deals_seller_id_fkey(${PERSON}), buyer:profiles!deals_buyer_id_fkey(${PERSON}), listing:listings!deals_listing_id_fkey(id, title)`;
 export async function myDeals(other?: string): Promise<Deal[]> {
   const id = await myId();
@@ -449,6 +450,16 @@ export async function openReports(): Promise<Report[]> {
     post:posts!reports_post_id_fkey(id, body),
     comment:comments!reports_comment_id_fkey(id, body, post_id, author:profiles!comments_author_id_fkey(${PERSON}))`)
     .eq('resolved', false).order('created_at').limit(100));
+}
+/** Everything that waits for a person on the team. */
+export const reviewQueue = async (): Promise<ReviewQueue> => rows(await (await db()).rpc('review_queue'));
+/** One person's identity photos, as links that stop working after two minutes. The database writes down who looked. */
+export async function openIdentity(person: string) {
+  const client = await db();
+  const found = rows<{ name: string; handle: string; legal_name: string; kind: string; document: string; face: string; status: string; sent_at: string } | null>(await client.rpc('open_identity', { person }).maybeSingle());
+  if (!found) return null;
+  const { data } = await client.storage.from('identity').createSignedUrls([found.document, found.face], 120);
+  return { ...found, photos: (data ?? []).map((d) => d.signedUrl) };
 }
 export type CheckRequest = { note: string; created_at: string; person: Person & { phone: string | null } };
 export async function openCheckRequests(): Promise<CheckRequest[]> {

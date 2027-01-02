@@ -2,14 +2,28 @@
 
 import { PLACE, isFeedKind, toPlaceChoice, writePlace } from '@/lib/where';
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
+import { createHmac, randomInt } from 'node:crypto';
+import { cookies, headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { REPORT_REASONS, canBeRemote, isCategory, isCondition, hasCondition, isId, isUnit, safePath, toAmount, toCount, toPhone, toTopic } from '@/lib/catalog';
 import { cityKey, currencyOf, isCountry, isCurrency, toPlace } from '@/lib/places';
 import { siteUrl } from '@/lib/site';
 import { visitorCode } from '@/lib/visitor';
-import { SUPABASE_KEY, SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { SUPABASE_URL, isLive } from '@/lib/supabase/config';
+import { SUPABASE_KEY } from '@/lib/supabase/key';
+import { admin, serverReady } from '@/lib/supabase/admin';
+import { plainEmail } from '@/lib/email';
+import { admit, sweepFiles, type Bucket } from '@/lib/files';
+import { looksHuman } from '@/lib/human';
+import { ID_KINDS } from '@/lib/identity';
+import { tooMany } from '@/lib/pace';
+import { readPhone } from '@/lib/phone-check';
+import { noteSession } from '@/lib/session-facts';
+import { isRealSim, smsCountries, smsOn, textCode } from '@/lib/sms';
+import { socialLink, wordsOf } from '@/lib/social';
+import { visitorIp } from '@/lib/visitor-ip';
 import { db, myAccount, myId, signInDoor } from '@/lib/supabase/server';
 import { passwordProblem } from '@/lib/password';
 import { ageFrom } from '@/lib/age';
@@ -32,6 +46,9 @@ const done = (message: string): FormState => ({ done: message, at: Date.now() })
 
 function explain(error: { code?: string; hint?: string | null; message: string }): FormState {
   if (error.hint === 'too_many') return fail('You have reached the limit for now. Try again later.');
+  if (error.hint === 'too_fast') return fail('That was very fast. Wait a few seconds, then try again.');
+  if (error.hint === 'phone_needed') return fail('Confirm your phone number first. Open You, then “Confirm who you are”. What you typed here is kept.');
+  if (error.hint === 'identity_needed') return fail('A deal this big needs an identity check first. Open You, then “Confirm who you are”.');
   if (error.hint === 'too_many_searches') return fail('You have saved 20 searches, which is the most. Delete one first.');
   if (error.hint === 'too_many_items') return fail('Your menu has 200 items, which is the most. Delete one first.');
   if (error.code === '42501') return fail('You can’t do that. The post or person may no longer be available.');
@@ -50,7 +67,16 @@ async function isMyPassword(password: string): Promise<boolean> {
   return true;
 }
 
+/** Says no to forms that a script sent. People get a second try, never a lock. */
+function scripted(form: FormData): FormState | null {
+  const who = looksHuman(text(form, 'opened'), text(form, 'website'));
+  return who === 'yes' ? null : fail(who === 'fast' ? 'That was very quick. Check what you wrote, then press the button again.' : 'Reload the page, then try again.');
+}
+const OFF = fail('This isn’t switched on yet. Try again later.');
+
 // Accounts --------------------------------------------------------------------
+
+const SENT = done('Check your email. If this address is new here, a link to finish joining is on its way. Already joined? Sign in instead.');
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   // First, before anything is read or sent anywhere. The date itself goes no further than this function.
@@ -59,26 +85,31 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   if (age.is === 'wrong') return fail('Check your date of birth.');
   if (age.is === 'teen' && form.get('guardian') !== 'on') return fail('Ask a parent or guardian first, then tick the box.');
   if (!isLive) return PREVIEW;
+  const script = scripted(form);
+  if (script) return script;
   const name = text(form, 'name');
+  const email = plainEmail(text(form, 'email'));
   const password = String(form.get('password') ?? '');
-  const next = safePath(form.get('next'), '/account/profile');
+  const next = safePath(form.get('next'), '/account/checks?new=1');
   if (name.length < 2 || name.length > 60) return fail('Enter your name or business name, up to 60 characters.');
-  const problem = await passwordProblem(password, [name, text(form, 'email').split('@')[0]]);
+  const problem = await passwordProblem(password, [name, email.split('@')[0]]);
   if (problem) return fail(problem);
   if (form.get('agree') !== 'on') return fail('Tick the box to agree to the rules before you join.');
   const { data, error } = await (await signInDoor()).signUp({
-    email: text(form, 'email'),
-    password,
+    email, password,
     options: { data: { name, ...(age.is === 'teen' ? { age: age.adultFrom, guardian: 'yes' } : { age: 'adult' }) }, emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) {
-    if (error.code === 'user_already_exists') return fail('That email already has an account. Sign in instead.');
+    // The same answer as for a new address, so this form can't be used to find out who has an account.
+    if (error.code === 'user_already_exists') return SENT;
+    if (error.code === 'over_email_send_rate_limit') return fail('We sent an email to that address in the last 20 minutes. Look in your spam folder, or ask again later.');
     if (error.code === 'weak_password') return fail('That password is too easy to guess. Try a longer one.');
     if (error.code === 'email_address_invalid' || error.code === 'validation_failed') return fail('Check the email address and try again.');
     console.error('sign-up error', error.code);
     return fail('We couldn’t create the account. Wait a minute and try again.');
   }
-  if (!data.session) return done('Check your email. Open the link we sent you to finish joining.');
+  if (!data.session) return SENT;
+  await noteSession();
   redirect(next);
 }
 
@@ -86,11 +117,12 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
   const door = await signInDoor();
   const { error } = await door.signInWithPassword({
-    email: text(form, 'email'), password: String(form.get('password') ?? ''),
+    email: plainEmail(text(form, 'email')), password: String(form.get('password') ?? ''),
   });
   if (error?.code === 'email_not_confirmed') return fail('Open the link in the email we sent you first, then sign in.');
   if (error?.status === 429) return fail('Too many tries. Wait a few minutes, then try again.');
   if (error) return fail('That email and password don’t match an account.');
+  await noteSession();
   const next = safePath(form.get('next'));
   revalidatePath('/', 'layout');
   const { data: level } = await door.mfa.getAuthenticatorAssuranceLevel();
@@ -106,11 +138,13 @@ export async function signOut() {
 
 export async function sendReset(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
-  await (await signInDoor()).resetPasswordForEmail(text(form, 'email'), {
+  const script = scripted(form);
+  if (script) return script;
+  await (await signInDoor()).resetPasswordForEmail(plainEmail(text(form, 'email')), {
     redirectTo: `${siteUrl()}/auth/callback?next=/account/password`,
   });
   // The same answer either way, so this form can't be used to find out who has an account.
-  return done('If that email has an account, a link to set a new password is on its way.');
+  return done('If that email has an account, a link to set a new password is on its way. You can ask for another one after 20 minutes.');
 }
 
 /** True when the person just came in through a link we emailed, because they forgot their password. */
@@ -134,8 +168,10 @@ export async function setPassword(_: FormState, form: FormData): Promise<FormSta
   const { error } = await client.auth.updateUser({ password, ...(current && { current_password: current }) });
   if (error?.code === 'same_password') return fail('That is already your password. Choose a different one.');
   if (error) return fail('We couldn’t change the password. Ask for a new link and try again.');
-  await client.auth.signOut({ scope: 'others' });
-  return done('Password changed. Every other phone and computer has been signed out.');
+  // The database has ended every sign-in, this one too. This clears the cookies here.
+  await client.auth.signOut({ scope: 'local' });
+  revalidatePath('/', 'layout');
+  redirect('/sign-in?changed=1');
 }
 
 export async function signOutOthers(_: FormState, __: FormData): Promise<FormState> {
@@ -210,21 +246,18 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
   const name = text(form, 'name');
   const handle = text(form, 'handle').toLowerCase().replace(/^@/, '');
   const about = text(form, 'about');
-  const rawPhone = text(form, 'phone');
   const country = isCountry(form.get('country')) ? String(form.get('country')) : null;
-  const phone = rawPhone ? toPhone(rawPhone, country) : null;
   if (name.length < 2 || name.length > 60) return fail('Enter your name or business name, up to 60 characters.');
   if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(handle)) {
     return fail('Your Portal address needs 3 to 30 letters, numbers or hyphens, and can’t start or end with a hyphen.');
   }
   if (about.length > 600) return fail('Keep the description under 600 characters.');
-  if (rawPhone && !phone) return fail('Choose your country, or write the phone number with its country code, like +234 803 123 4567.');
   const trades = form.getAll('trades').filter(isCategory);
   const avatar = form.getAll('avatar').map(String).find((p) => p.startsWith(`${id}/`)) ?? null;
   const client = await db();
   const before = await client.from('profiles').select('avatar').eq('id', id).maybeSingle();
   const { error } = await client.from('profiles')
-    .update({ name, handle, about, country, city: toPlace(text(form, 'city')), area: toPlace(text(form, 'area')), phone, trades, avatar }).eq('id', id);
+    .update({ name, handle, about, country, city: toPlace(text(form, 'city')), area: toPlace(text(form, 'area')), trades, avatar }).eq('id', id);
   if (error?.code === '23505') return fail('Someone already uses that Portal address. Try another.');
   if (error?.hint === 'reserved_name') return fail('That name or address isn’t allowed. Leave out “Portal”, tick marks and unusual letters.');
   if (error) return explain(error);
@@ -249,38 +282,110 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   if (!id) return SIGN_IN;
   if (text(form, 'confirm').toLowerCase() !== 'delete') return fail('Type the word delete to confirm.');
   if (!(await isMyPassword(String(form.get('password') ?? '')))) return fail('That password isn’t right.');
+  if (!serverReady()) return OFF;
   const client = await db();
-  for (const bucket of ['photos', 'videos']) {
-    const files = client.storage.from(bucket);
-    for (;;) {
-      const { data, error } = await files.list(id, { limit: 100 });
-      if (error) return fail(`We couldn’t remove your ${bucket}. Your account is still open. Try again.`);
-      if (!data.length) break;
-      const removed = await files.remove(data.map((file) => `${id}/${file.name}`));
-      if (removed.error || !removed.data.length) return fail(`We couldn’t remove your ${bucket}. Your account is still open. Try again.`);
-    }
-  }
   const { error } = await client.rpc('delete_my_account');
   if (error) return explain(error);
-  await forgetPerson(id);
+  // The files are already on the list to delete. Anything this misses goes with the daily job.
+  after(() => Promise.all([forgetPerson(id), sweepFiles()]));
   await client.auth.signOut({ scope: 'local' });
   revalidatePath('/', 'layout');
   redirect('/?left=1');
 }
 
-/** A one-time ticket for sending one file to the person's own folder. */
+// Files --------------------------------------------------------------------------------------
+
+const FILES: Record<Bucket, string[]> = { photos: ['image/webp', 'image/png', 'image/jpeg'], videos: ['video/mp4', 'video/quicktime'], identity: ['image/webp', 'image/png', 'image/jpeg'] };
+const isBucket = (value: string): value is Bucket => Object.hasOwn(FILES, value);
+
+/** A one-time ticket for sending one file to a private waiting room. */
 export async function openUpload(bucket: string, type: string): Promise<{ error?: string; path?: string; token?: string }> {
   if (!isLive) return PREVIEW;
   const me = await myId();
   if (!me) return SIGN_IN;
-  const kinds: Record<string, Record<string, string>> = {
-    photos: { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' },
-    videos: { 'video/mp4': 'mp4', 'video/quicktime': 'mov' },
-  };
-  const ending = Object.hasOwn(kinds, bucket) && Object.hasOwn(kinds[bucket], type) ? kinds[bucket][type] : null;
-  if (!ending) return { error: 'We can’t use that kind of file.' };
-  const { data, error } = await (await db()).storage.from(bucket).createSignedUploadUrl(`${me}/${crypto.randomUUID()}.${ending}`);
-  return error ? { error: 'You can’t add more files right now. Try again tomorrow.' } : { path: data.path, token: data.token };
+  if (!serverReady()) return OFF;
+  if (!isBucket(bucket) || !FILES[bucket].includes(type)) return { error: 'We can’t use that kind of file.' };
+  const client = admin();
+  const { data: allowed } = await client.rpc('start_upload', { person: me, bucket });
+  const { data } = allowed ? await client.storage.from('incoming').createSignedUploadUrl(`${me}/${crypto.randomUUID()}`) : { data: null };
+  return data ? { path: data.path, token: data.token } : { error: 'You can’t add more files right now. Try again tomorrow.' };
+}
+/** Looks inside the file that arrived, and gives back where it was kept. */
+export async function finishUpload(bucket: string, path: string): Promise<{ error?: string; path?: string }> {
+  if (!isLive) return PREVIEW;
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  if (!isBucket(bucket) || !path.startsWith(`${me}/`) || !isId(path.slice(me.length + 1))) return { error: 'We can’t use that file.' };
+  const kept = await admit(me, bucket, path);
+  return kept ? { path: kept } : { error: 'That isn’t a photo or video we can use.' };
+}
+
+// Confirming who you are ------------------------------------------------------------------------
+
+const scrambled = (me: string, code: string) => createHmac('sha256', process.env.SUPABASE_SECRET_KEY!).update(`code|${me}|${code}`).digest('hex');
+
+export async function sendPhoneCode(_: FormState, form: FormData): Promise<FormState> {
+  const country = isCountry(form.get('country')) ? String(form.get('country')) : null;
+  const found = readPhone(text(form, 'phone'), country, smsCountries());
+  if ('no' in found) {
+    return fail({ wrong: 'Check the number. Choose the country, or start with + and the country code.', not_mobile: 'Use a mobile number. House phones and internet numbers can’t get our code.',
+      country: 'We can’t text that country yet. Use a Nigerian mobile number.' }[found.no]);
+  }
+  if (!isLive) return PREVIEW;
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  if (!serverReady() || !smsOn()) return fail('We can’t send codes yet. This opens soon.');
+  const script = scripted(form);
+  if (script) return script;
+  const code = String(randomInt(1_000_000)).padStart(6, '0');
+  const { data: go, error } = await admin().rpc('reserve_code', { person: me, phone: found.phone, code: scrambled(me, code) });
+  if (error) return explain(error);
+  if (go === 'too_many') return fail('That is the most codes we send in an hour. Try again later.');
+  if (go === 'taken') return fail('That number can’t be used here. Each number opens one account, once. If it is yours, write to the Portal team.');
+  if (go !== 'ok') return fail('You can’t do that right now.');
+  const real = await isRealSim(found.phone);
+  if (real === 'no') return fail('That looks like an internet number. Use the number of a real SIM card.');
+  if (!real || !(await textCode(found.phone, code))) return fail('We couldn’t send the code. Try again in a few minutes.');
+  return done(`We sent a code to the number ending in ${found.phone.slice(-4)}. It works for 10 minutes.`);
+}
+export async function usePhoneCode(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  if (!serverReady()) return OFF;
+  const { data: result, error } = await admin().rpc('use_code', { person: me, code: scrambled(me, code(form)) });
+  if (error) return explain(error);
+  if (result === 'wrong') return fail('That code isn’t right. Check the newest message.');
+  if (result === 'old') return fail('That code has run out. Ask for a new one.');
+  if (result !== 'ok') return fail('That number can’t be used here. Each number opens one account, once.');
+  revalidatePath('/', 'layout');
+  return done('Your number is confirmed.');
+}
+export async function hidePhone(_: FormState, __: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const { error } = await (await db()).rpc('hide_my_phone');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Hidden. Members can’t open your number any more.');
+}
+
+export async function sendIdentity(_: FormState, form: FormData): Promise<FormState> {
+  const legal_name = text(form, 'legal_name');
+  const kind = text(form, 'kind');
+  if (legal_name.length < 3 || legal_name.length > 100) return fail('Write your full name as it is on your ID.');
+  if (!Object.hasOwn(ID_KINDS, kind)) return fail('Choose which ID you are sending.');
+  if (!isLive) return PREVIEW;
+  if (!text(form, 'document') || !text(form, 'face')) return fail('Add both photos first.');
+  if (form.get('agree') !== 'on') return fail('Tick the box so that we may check your ID.');
+  if (!(await myId())) return SIGN_IN;
+  const { error } = await (await db()).rpc('send_identity', { legal_name, kind, document: text(form, 'document'), face: text(form, 'face') });
+  if (error?.code === '23505') return fail('We already have your photos. You don’t need to send them again.');
+  if (error?.hint === 'photos_needed') return fail('We couldn’t find your photos. Add both again.');
+  if (error?.code === '42501') return fail('Identity checks are for people of 18 and over.');
+  if (error) return explain(error);
+  revalidatePath('/account/checks');
+  return done('Sent. A person on our team will look at it.');
 }
 
 /** One person's phone number, for members only. The database counts how many each member opens. */
@@ -532,12 +637,25 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
   if (video && !poster) return fail('We couldn’t read that video. Remove it and add it again.');
   if (!body && !photos.length && !video) return fail('Write something, or add a photo or a video first.');
   const tagged = text(form, 'tagged');
+  const source = text(form, 'source');
+  const link = source ? socialLink(source) : null;
+  if (source && !link) return fail('Use a link from TikTok, Instagram, X, Facebook or YouTube, or leave it empty.');
   const id = formId(form);
   const { error } = await (await db()).from('posts')
-    .insert({ id, body, photos: video ? [] : photos, video, poster, tagged_id: isId(tagged) ? tagged : null });
+    .insert({ id, body, photos: video ? [] : photos, video, poster, tagged_id: isId(tagged) ? tagged : null, source: link?.url ?? null });
   if (error && !(await alreadyMine('posts', id, error.code))) return explain(error);
   revalidatePath('/', 'layout');
-  redirect(video ? '/reels' : '/');
+  redirect(`/p/${id}?new=1`);
+}
+
+/** The words of someone's own post on another site, to start a Portal post with. */
+export async function readLink(input: string): Promise<{ error?: string; url?: string; site?: string; words?: string }> {
+  const link = socialLink(input.slice(0, 2000));
+  if (!link) return { error: 'Paste a link from TikTok, Instagram, X, Facebook or YouTube.' };
+  const me = await myId();
+  if (!me) return SIGN_IN;
+  if (tooMany(`link:${me}`, 20, 60)) return { error: 'Wait a minute, then try again.' };
+  return { ...link, words: await wordsOf(link) };
 }
 
 export async function deletePost(_: FormState, form: FormData): Promise<FormState> {
@@ -625,14 +743,12 @@ export async function proposeDeal(_: FormState, form: FormData): Promise<FormSta
   const listing = text(form, 'listing');
   const other = text(form, 'other');
   if (!isId(other)) return fail('That person is no longer on Portal.');
-  // Sending the form again after a lost connection opens the deal that did arrive.
-  const { data: same } = await (await db()).from('deals').select('id').eq('proposed_by', (await myId()) ?? '').eq('status', 'proposed')
-    .eq('title', title).eq('amount', amount).gt('created_at', new Date(Date.now() - 600_000).toISOString())
-    .or(`seller_id.eq.${other},buyer_id.eq.${other}`).limit(1).maybeSingle();
-  if (same) redirect(`/deals/${same.id}`);
+  await noteSession();
   const { data, error } = await (await db()).rpc('propose_deal', {
     other, i_sell: form.get('side') === 'sell', listing: isId(listing) ? listing : null,
     title, amount, currency, terms, starts_at: when || null,
+    // Sending the form again after a lost connection opens the deal that did arrive.
+    key: formId(form),
   });
   if (error?.code === '42501') return fail('You can record a deal once you have both written, and only for the seller’s own listing.');
   if (error) return explain(error);
@@ -643,11 +759,13 @@ export async function proposeDeal(_: FormState, form: FormData): Promise<FormSta
 export async function answerDeal(_: FormState, form: FormData): Promise<FormState> {
   if (!isLive) return PREVIEW;
   if (!(await myId())) return SIGN_IN;
+  await noteSession();
   const { error } = await (await db()).rpc('answer_deal', { deal: text(form, 'deal'), answer: text(form, 'answer') });
   if (error?.code === '42501') return fail('This deal has changed. Reload the page to see where it stands.');
   if (error) return explain(error);
   revalidatePath('/', 'layout');
-  return done('Saved. We have told the other person.');
+  const { data: now } = await (await db()).from('deals').select('on_hold').eq('id', text(form, 'deal')).maybeSingle();
+  return done(now?.on_hold ? 'Saved. Someone on our team is checking this deal first. Your answer counts as soon as they finish.' : 'Saved. We have told the other person.');
 }
 
 // Saved searches, emails and visits --------------------------------------------------------
@@ -770,9 +888,13 @@ export async function chooseCookies(yes: boolean) {
   else if (!store.get(VISITOR)) store.set(VISITOR, crypto.randomUUID(), shape);
 }
 
+/** Many phones can share one address, so the limit is loose. It only stops someone stuffing the survey. */
+const surveyed = async () => tooMany(`survey:${visitorIp(await headers())}`, 300, 3600);
+
 /** One answer about something we might build. No account, address or cookie is sent with it. */
 export async function answerDoor(door: string, answer: string): Promise<FormState> {
   if (!isDoor(door) || !Object.hasOwn(ANSWERS, answer)) return fail('Choose an answer.');
+  if (await surveyed()) return fail('That is enough answers for now. Thank you.');
   return (await record('interest_answered', crypto.randomUUID(), { door, answer })) ? {} : fail('That didn’t send. Try again.');
 }
 export async function openedDoor(door: string) {
@@ -780,6 +902,7 @@ export async function openedDoor(door: string) {
   if (id && isDoor(door) && (await myChoice()) === 'yes') await record('interest_opened', id, { door });
 }
 export async function answerReady(_: FormState, form: FormData): Promise<FormState> {
+  if (await surveyed()) return fail('That is enough answers for now. Thank you.');
   const answers: Record<string, string> = {};
   for (const question of Object.keys(READY) as Ready[]) {
     const value = form.get(question);

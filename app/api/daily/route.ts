@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { priceText, type PriceUnit } from '@/lib/catalog';
+import { sweepFiles } from '@/lib/files';
 import { mailOn, send, type Mail } from '@/lib/mail';
 import { tips } from '@/lib/report';
 import { siteUrl } from '@/lib/site';
@@ -21,7 +22,8 @@ export async function GET(request: Request) {
   const db = createClient(SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const upkeep = await db.rpc('daily_upkeep');
   if (upkeep.error) console.error('daily_upkeep', upkeep.error.message);
-  if (!mailOn()) return Response.json({ upkeep: !upkeep.error, emails: 'off' });
+  const files = await sweepFiles();
+  if (!mailOn()) return Response.json({ upkeep: !upkeep.error, files, emails: 'off' });
 
   const site = siteUrl();
   const [matches, weekly] = [await db.rpc('take_match_emails'), await db.rpc('take_weekly_emails')];
@@ -49,5 +51,5 @@ export async function GET(request: Request) {
     if (await send(mail)) sent += 1;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  return Response.json({ upkeep: !upkeep.error, due: mails.length, sent });
+  return Response.json({ upkeep: !upkeep.error, files, due: mails.length, sent });
 }

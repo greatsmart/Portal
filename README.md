@@ -1,5 +1,7 @@
 # Portal
 
+**Setting it up, backups, restoring and what is ready: [READINESS.md](READINESS.md).**
+
 A place to find, offer and ask for homes, cars, gadgets, lessons and services, in any country. It started in Port Harcourt.
 
 Buyers and sellers deal with each other directly. Portal does not handle payments.
@@ -32,6 +34,11 @@ Buyers and sellers deal with each other directly. Portal does not handle payment
 - **Access rules are in the database** (`supabase/migrations/`), so they hold even when someone skips the site and talks to the database directly. A request counts only while its session still exists and, for people with two-step sign-in, after the code.
 - **Accounts:** two-step sign-in with an authenticator app, passwords of 10 or more characters checked against known leaks, the current password to change it, and “Sign out everywhere else”.
 - **The team page needs two-step sign-in**, and every team action is written to `private.team_log`.
+- **One person, one account.** Email addresses are kept in one plain form, so `a.da+x@gmail.com` and `ada@gmail.com` are the same. A mobile number is proved with a texted code and opens one account for good.
+- **Files** go to a private waiting room. The server looks inside, draws photos again from their pixels and throws away anything else. Identity photos stay in a private folder.
+- **Unusual deals wait for a person** and nobody is locked out. Each deal keeps the device, internet address and account age behind it, and `/team` shows why it waits.
+- **The browser holds no keys** and never talks to the database itself.
+- **Signing out** ends the sign-in on the server. A new password ends it on every device. A sign-in token lasts 15 minutes.
 - **The browser** never holds the sign-in where a script could read it, and runs only scripts that carry the code `proxy.ts` makes for each page.
 - **Limits** on posts, comments, messages, uploads, reports and phone numbers are counted in the database. Deleting a post doesn’t give the slot back.
 
@@ -41,7 +48,7 @@ If a member loses their authenticator, confirm who they are in person or on a ca
 
 - **Age comes first.** `/join` asks for a date of birth before anything else. Under 13, it stops in the browser: nothing is sent or kept. The database refuses a missing or under-13 age too. People of 13 to 17 need a parent or guardian’s consent, and only the month they turn 18 is kept, so live rooms stay closed until then. Nothing about age is kept for adults.
 - **Nothing is counted before Accept.** Accept and Reject look the same and take one tap. There is no analytics, advertising or recording script on any page, for anyone. After Accept, the server sends the page address and a random number to PostHog.
-- **Delete my account** at `/account/delete` removes the account and its photos from the database, not only from the page.
+- **Delete my account** at `/account/delete` removes the account and its photos from the database, not only from the page. If the person made deals or passed the identity check, those records stay closed away until the legal date, then `/api/daily` removes them.
 - **Emails** have a one-tap stop link that needs no sign-in.
 - **Code from other companies:** Next.js and React (the site), the Supabase library (database and sign-in), the Anthropic library (Navon, server only) and `uqr` (QR codes). None of them runs tracking in the browser.
 - **Services that receive data** are listed for visitors on `/privacy`, from `lib/business.ts`. When a service is added or removed, change that list in the same commit.
@@ -61,10 +68,12 @@ Without a database the site runs as a **preview**: sample people and posts from 
    - set the site URL, and allow `https://<your site>/auth/callback**` as a redirect address;
    - keep email confirmation on, set the minimum password length to 10, and require the current password for a change;
    - turn on two-step sign-in with an authenticator app (TOTP);
+   - set the access token expiry to 900 seconds, and the shortest time between two emails to the same person to 20 minutes;
    - turn on “IP address forwarding” under Rate Limits. It needs `SUPABASE_SECRET_KEY` in Vercel. Without both, all visitors share one sign-in limit;
+   - under Rate Limits, allow 1800 token refreshes, 100 sign-ups and sign-ins and 100 token verifications in 5 minutes. They count by internet address, and many people on one mobile network share one;
    - on the Pro plan, turn on leaked password protection;
    - connect an email service. The built-in one sends only a few emails an hour.
-3. In Vercel, set the variables from `.env.example`, then redeploy.
+3. In Vercel, set the variables from `.env.example`, then redeploy. Without the text message keys nobody can confirm a phone, so nobody can post. To open before they arrive, run `update private.settings set phone_needed = false;` and turn it on again afterwards.
 4. Join on the site, then make yourself part of the team in the Supabase SQL editor:
    `insert into private.admins select id from auth.users where email = 'you@example.com';`
    Then turn on two-step sign-in in your account. The team page stays closed until you do. Turn it on for Supabase, Vercel and GitHub too
@@ -86,6 +95,7 @@ You need Node.js 22 and pnpm. The live version also needs Docker for a local dat
 | `pnpm test` | Checks prices, places, phone numbers and links |
 | `pnpm test:db` | Checks who can see and change what. Needs the local database |
 | `pnpm typecheck` | Checks types |
+| `node --env-file=.env.backup scripts/backup.mjs` | Makes a locked backup. See [READINESS.md](READINESS.md) |
 
 Access rules live in the database, in `supabase/migrations/`. Add a new migration for every change, and a test for every new rule.
 

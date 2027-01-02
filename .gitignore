@@ -6,3 +6,6 @@ next-env.d.ts
 supabase/.temp
 supabase/.branches
 .DS_Store
+backups
+.env.backup
+.env.restore
