@@ -1268,21 +1268,21 @@ html[data-text] :is(.tool-me) { width: 42px; }
 /* Dark mode: chosen by the person, or by their device when they haven't chosen. Keep both lists the same. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    color-scheme: dark; --tile: #1b2b46; --tile-line: #27426b; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6;
+    color-scheme: dark; --tile: #1b2b46; --tile-line: #27426b; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6; --load: #0b1220; --load-ink: #e9eff9;
     --ink: #e9eff9; --ink-2: #c6d2e6; --quiet: #a0aec8; --surface: #0b1220; --paper: #131f35; --line: #24344f; --edge: #3a4d6e; --edge-strong: #7c8eac;
     --link: #84b4ff; --link-deep: #b3d0ff; --blue-pale: #1a3157; --gold-pale: #3a2e10; --gold-ink: #ffd98a; --coral-text: #ff8c78; --coral-pale: #3f1a14; --coral-ink: #ffc4b8;
     --teal: #5eeab8; --teal-pale: #0f3d33; --teal-ink: #b5f2e5; --glass: rgb(19 31 53 / 0.94); --bone: #1f3050;
   }
 }
 :root[data-theme='dark'] {
-    color-scheme: dark; --tile: #1b2b46; --tile-line: #27426b; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6;
+    color-scheme: dark; --tile: #1b2b46; --tile-line: #27426b; --k-ink: #fff; --k-blue: #4a8dff; --k-teal: #46d2e6; --load: #0b1220; --load-ink: #e9eff9;
     --ink: #e9eff9; --ink-2: #c6d2e6; --quiet: #a0aec8; --surface: #0b1220; --paper: #131f35; --line: #24344f; --edge: #3a4d6e; --edge-strong: #7c8eac;
     --link: #84b4ff; --link-deep: #b3d0ff; --blue-pale: #1a3157; --gold-pale: #3a2e10; --gold-ink: #ffd98a; --coral-text: #ff8c78; --coral-pale: #3f1a14; --coral-ink: #ffc4b8;
     --teal: #5eeab8; --teal-pale: #0f3d33; --teal-ink: #b5f2e5; --glass: rgb(19 31 53 / 0.94); --bone: #1f3050;
 }
 
 /* Loading screen */
-.loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #f4f2ee; color: #161616; animation: leave 0.35s ease 3s both; }
+.loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--load, #f4f2ee); color: var(--load-ink, #161616); animation: leave 0.35s ease 3s both; }
 .loader svg { width: min(76vw, 32rem); max-height: 75vh; }
 .loader .ring, .loader .line, .loader .cut { stroke-dasharray: 1 1; }
 .loader .ring { animation: draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }

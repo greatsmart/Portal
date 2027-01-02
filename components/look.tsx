@@ -3,19 +3,22 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './icons';
 import { say } from './viewer';
-import { LOOK, readLook, type Look } from '@/lib/look';
+import { LOOK, readLook, writeLook, type Look } from '@/lib/look';
 
 const saved = () => readLook(document.cookie.split('; ').find((c) => c.startsWith(`${LOOK}=`))?.slice(LOOK.length + 1));
 function wear(look: Look) {
   const root = document.documentElement;
   root.dataset.theme = look.theme;
   root.dataset.text = look.text;
-  document.cookie = `${LOOK}=${look.theme}.${look.text}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
+  document.cookie = `${LOOK}=${writeLook(look)}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
   dispatchEvent(new Event('look'));
 }
 export function flipTheme() {
-  const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  wear({ ...saved(), theme: dark ? 'light' : 'dark' });
+  const { theme } = document.documentElement.dataset;
+  const device = matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = theme === 'dark' || (theme !== 'light' && device);
+  // Back to what the device shows means following the device again, not staying on one colour.
+  wear({ ...saved(), theme: !dark === device ? 'auto' : dark ? 'light' : 'dark' });
   return !dark;
 }
 

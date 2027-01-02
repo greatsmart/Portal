@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { canSplit, groupDigits, pieces, priceParts, priceText, safePath, timeAgo, timeShort, toAmount, toPhone, toTopic, whatsappUrl } from '../lib/catalog.ts';
 import { ageFrom } from '../lib/age.ts';
+import { readLook, writeLook } from '../lib/look.ts';
 import { findPath, readFind } from '../lib/find.ts';
 import { clearDetails } from '../lib/video.ts';
 import { passwordProblem } from '../lib/password.ts';
@@ -291,4 +292,10 @@ test('requests from one address are slowed, others are not', () => {
   assert.deepEqual(first, [false, false, false, false, false, true]);
   assert.equal(tooMany('b', 5, 10, now), false);
   assert.equal(tooMany('a', 5, 10, now + 11_000), false);
+});
+
+test('colours follow the device until someone chooses, and an old choice is let go', () => {
+  assert.deepEqual(readLook(), { theme: 'auto', text: 'normal' });
+  assert.deepEqual(readLook('light.large'), { theme: 'auto', text: 'large' });
+  assert.deepEqual(readLook(writeLook({ theme: 'dark', text: 'huge' })), { theme: 'dark', text: 'huge' });
 });
