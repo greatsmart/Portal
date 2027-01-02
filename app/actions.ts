@@ -755,6 +755,27 @@ export async function decideListing(_: FormState, form: FormData): Promise<FormS
   return done(answer === 'approve' ? 'Approved. It is showing now.' : 'Sent to the seller.');
 }
 
+export async function answerPostCheck(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  if (!(await myId())) return SIGN_IN;
+  const words = text(form, 'words');
+  if (words.length < 5 || words.length > 500) return fail('Write 5 to 500 characters.');
+  const { error } = await (await db()).rpc('answer_post_check', { post: text(form, 'id'), words });
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done('Sent. A person on our team will look at it.');
+}
+
+export async function decidePost(_: FormState, form: FormData): Promise<FormState> {
+  if (!isLive) return PREVIEW;
+  const answer = text(form, 'answer');
+  const { error } = await (await db()).rpc('decide_post', { post: text(form, 'id'), answer, words: text(form, 'words') });
+  if (error?.code === '42501') return fail('This post isn’t waiting any more, or it is your own. Reload the page.');
+  if (error) return explain(error);
+  revalidatePath('/', 'layout');
+  return done(answer === 'approve' ? 'Approved. It is showing now.' : 'Sent to the person who posted it.');
+}
+
 // Deals --------------------------------------------------------------------------------
 
 export async function proposeDeal(_: FormState, form: FormData): Promise<FormState> {

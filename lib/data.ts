@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import type { ListingCheck, MyCheck, ReviewQueue } from './identity';
+import type { ListingCheck, MyCheck, PostCheck, ReviewQueue } from './identity';
 import type { Category } from './catalog';
 import { CAMPUSES, GROUPS, isId, pieces, type Campus } from './catalog';
 import { cityKey, currencyOf } from './places';
@@ -454,13 +454,24 @@ export async function openReports(): Promise<Report[]> {
 /** Everything that waits for a person on the team. */
 export async function reviewQueue(): Promise<ReviewQueue> {
   const client = await db();
-  const [queue, listings] = await Promise.all([client.rpc('review_queue'), client.rpc('listing_queue')]);
-  return { ...rows<Omit<ReviewQueue, 'listings'>>(queue), listings: rows(listings) };
+  const [queue, listings, posts] = await Promise.all([client.rpc('review_queue'), client.rpc('listing_queue'), client.rpc('post_queue')]);
+  return { ...rows<Omit<ReviewQueue, 'listings' | 'posts'>>(queue), listings: rows(listings), posts: rows(posts) };
 }
 /** Where the signed-in seller's own listing stands with the team. */
 export async function myListingCheck(listing: string): Promise<MyCheck | null> {
   if (!isLive) return null;
   return rows<MyCheck | null>(await (await db()).rpc('my_listing_check', { listing }).maybeSingle());
+}
+/** Where the signed-in person's own update, reel or request stands with the team. */
+export async function myPostCheck(post: string): Promise<Pick<MyCheck, 'status' | 'note'> | null> {
+  if (!isLive || !isId(post)) return null;
+  return rows<Pick<MyCheck, 'status' | 'note'> | null>(await (await db()).rpc('my_post_check', { post }).maybeSingle());
+}
+export const openPostCheck = async (post: string): Promise<PostCheck | null> => rows(await (await db()).rpc('open_post_check', { post }));
+/** The person's own updates and reels that aren't showing. */
+export async function myHiddenPosts(author: string): Promise<{ id: string; body: string; video: string | null }[]> {
+  if (!isLive) return [];
+  return rows(await (await db()).from('posts').select('id, body, video').eq('author_id', author).eq('kind', 'update').eq('status', 'hidden').order('created_at', { ascending: false }).limit(50));
 }
 /** One listing that waits, with its papers as links that stop after two minutes. The database writes down who looked. */
 export async function openListingCheck(listing: string): Promise<(ListingCheck & { photos: string[] }) | null> {

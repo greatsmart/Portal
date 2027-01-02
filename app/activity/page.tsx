@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: 'Activity' };
 
 function what({ kind, post, comment, deal }: Alert) {
   if (kind === 'deal') return deal ? deal.on_hold ? `and you have a deal that our team is checking: ${deal.title}` : `${{ proposed: 'sent you a deal to accept', agreed: 'accepted the deal', done: 'and you finished a deal', declined: 'declined the deal', cancelled: 'cancelled the deal' }[deal.status]}: ${deal.title}` : 'changed a deal';
+  if (kind === 'check' && post && !post.listing) return `looked at your ${post.request ? `request “${post.request.title}”` : 'post'}. Open it to see the answer`;
   if (kind === 'check') return post?.listing ? `looked at your listing “${post.listing.title}”. Open it to see the answer` : 'looked at a listing you have deleted';
   if (kind === 'match') return post?.listing ? `posted something you are looking for: ${post.listing.title}` : 'posted something you were looking for. It is no longer available';
   if (kind === 'follow' || !post) return 'followed you';

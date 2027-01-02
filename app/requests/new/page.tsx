@@ -16,6 +16,7 @@ export default async function NewRequest() {
       <PostTabs now="request" />
       <h1>Post a request</h1>
       <p className="lead">Say what you need. Sellers who can help will message you.</p>
+      <p className="quiet">If you are new, our team looks at your request before it shows.</p>
       <PhoneFirst />
       <ActionForm action={saveRequest} className="stack" draft="request">
         <label className="field"><span className="label">What kind of thing is it?</span><CategorySelect /></label>

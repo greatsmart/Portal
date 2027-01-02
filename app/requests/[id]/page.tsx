@@ -4,13 +4,14 @@ import { notFound } from 'next/navigation';
 import { deleteRequest, setRequestStatus } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
 import { Comments } from '@/components/comments';
+import { WaitingPost } from '@/components/listing-check';
 import { Icon } from '@/components/icons';
 import { Avatar, PersonName } from '@/components/person';
 import { PostActions, RequestBoard } from '@/components/post-card';
 import { ListingGrid } from '@/components/posts';
 import { MessageBox, ReportBox, TeamButton } from '@/components/tools';
 import { CATEGORIES, count, timeAgo } from '@/lib/catalog';
-import { findListings, getComments, getPost, getRequest, isTeam } from '@/lib/data';
+import { findListings, getComments, getPost, getRequest, isTeam, myPostCheck } from '@/lib/data';
 import { placeText } from '@/lib/places';
 import { myId } from '@/lib/supabase/server';
 
@@ -27,6 +28,7 @@ export default async function RequestPage({ params }: PageProps<'/requests/[id]'
     myId(), isTeam(), findListings({ categories: [request.category], max: request.budget ?? undefined }, 4), getPost(postId), getComments(postId),
   ]);
   const own = mine === request.buyer_id;
+  const check = own && request.status === 'hidden' ? await myPostCheck(postId) : null;
   return (
     <div className="wrap page">
       <div className="two">
@@ -39,8 +41,8 @@ export default async function RequestPage({ params }: PageProps<'/requests/[id]'
               <a className="act" href="#comments"><Icon name="comment" />{post.comments > 0 ? count(post.comments) : 'Comment'}</a>
             </PostActions>
           )}
-          {request.status !== 'open' && (
-            <p className="notice notice-bad">{request.status === 'closed' ? 'This request is closed.' : 'Portal has hidden this request while we look into a report.'}</p>
+          {check && check.status !== 'approved' ? <WaitingPost id={postId} check={check} what="request" /> : request.status !== 'open' && (
+            <p className="notice notice-bad">{request.status === 'closed' ? 'This request is closed.' : 'This request isn’t showing while our team looks at it.'}</p>
           )}
           <div className="prose">{request.details.split(/\n{2,}/).map((part, i) => <p key={i}>{part}</p>)}</div>
           {post && (
@@ -81,6 +83,7 @@ export default async function RequestPage({ params }: PageProps<'/requests/[id]'
           {team && (
             <div className="team-tools">
               <h3>Portal team</h3>
+              {request.status === 'hidden' && <p><Link href={`/team/post/${postId}`} prefetch={false}>See if it waits for approval</Link></p>}
               <TeamButton action="hide_request" target={request.id} yes={request.status !== 'hidden'}>
                 {request.status === 'hidden' ? 'Show request again' : 'Hide request'}
               </TeamButton>

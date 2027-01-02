@@ -26,7 +26,7 @@ export default function Terms() {
         <li>Don’t promise what you can’t prove, such as a health result or a sure profit.</li>
         <li>Only film your own work and places you may show. Ask before you film people, and keep house numbers and plates out of the video.</li>
         <li>Use music and pictures you have the right to use.</li>
-        <li>We look at homes, land, rooms and car hire, and a new seller’s first listings, before they show. That isn’t a promise that the offer is good.</li>
+        <li>We look at homes, land, rooms and car hire, and a new member’s first posts, before they show. This includes reels, updates and requests. That isn’t a promise that the offer is good.</li>
         <li>You must be 18 or older to offer homes, land, rooms or cars.</li>
         <li>Mark a listing as taken once it has gone.</li>
       </ul>

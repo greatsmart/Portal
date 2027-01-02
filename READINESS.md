@@ -146,6 +146,7 @@ Everyone keeps their password and two-step sign-in, and signs in again once. Any
 |---|---|---|
 | KYC | People send an ID photo and a face photo. A person on your team compares them. Needed for deals of ₦5,000,000 or more | Ready |
 | Sellers nobody knows | Homes, land, rooms and car hire wait for an ID, papers and your team, every time. In other kinds, a new seller's first three listings wait. Sellers with the Checked badge skip the first three. The seller can correct and send again, and the account stays open | Ready |
+| Reels, updates and requests | A new member's first three posts of any kind wait for your team. Until we know who someone is, words that seem to offer a home, land, a room or a car, and videos without words, wait every time | Ready |
 | Posts that get reports | Three members with a proved number and an account older than a day hide a post until your team looks. Nothing else is locked | Ready |
 | Hide error details and providers | People see plain messages. The technical reason goes only to the private log. The framework header is off | Live |
 | Only real pictures and videos | The server looks inside each file. Photos are drawn again, so hidden code can't survive. Videos are checked for the right structure, not re-made | Ready |
@@ -193,7 +194,8 @@ I acted as the attacker. These worked, or could have, and are now closed:
 
 **What can still happen:**
 
-- Free updates, reels and requests are not looked at before they show. They carry the "not checked" mark and reports can hide them. A scammer could offer a house in one.
+- Comments, profile words and QR menus are not looked at before they show. Members can report comments and profiles.
+- The word check is a guess. Someone can write around it after three approved posts, or speak an offer in a video. Reports catch those.
 - Papers can be forged. Someone must read them, and call the owner when in doubt.
 - Two friends with two phones can record a deal that never happened. Look at reports before trusting a new seller's reviews.
 - A good fake ID can fool a person looking at a photo. A KYC company checks against the NIN database, and costs money for each check.

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { DecideListing } from '@/components/listing-check';
+import { Decide } from '@/components/listing-check';
 import { CATEGORIES, isId, plural, timeAgo } from '@/lib/catalog';
 import { getListing, openListingCheck, teamAccess } from '@/lib/data';
 import { PAPERS } from '@/lib/identity';
@@ -32,7 +32,7 @@ export default async function CheckListing({ params }: PageProps<'/team/listing/
         {check.photos.length ? <div className="id-photos">{check.photos.map((url, i) => <figure key={url}><img src={url} alt={`Paper ${i + 1}`} /><figcaption>{i + 1}</figcaption></figure>)}</div> : <p className="empty">No papers yet. Ask for them below.</p>}
         <ul><li>Is the name on the papers the same as on the ID, or is there a letter from the owner?</li><li>Do the address, plate or plot match the listing?</li><li>If you are not sure, call the owner or visit.</li></ul>
       </>}
-      {check.status === 'waiting' ? <DecideListing id={id} ready={!check.risky || check.known} />
+      {check.status === 'waiting' ? <Decide id={id} ready={!check.risky || check.known} />
         : <p>{{ more: 'You asked for more', refused: 'You said no', approved: 'Approved' }[check.status]}{check.note && `: ${check.note}`}</p>}
       <p className="quiet">We have written down that you opened this. Photos of papers stop loading after two minutes.</p>
     </div>

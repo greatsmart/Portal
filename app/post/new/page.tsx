@@ -19,6 +19,7 @@ export default async function NewPost({ searchParams }: PageProps<'/post/new'>) 
       <PostTabs now="post" />
       <h1>Post a reel or an update</h1>
       <p className="lead">Show the place, the car, the job you just finished, or a tip people can use.</p>
+      <p className="quiet">Your first three posts wait until our team has looked at them. To offer a home, land, a room or a car, post a listing.</p>
       <PostForm userId={person.id} listings={listings.map(({ id, title }) => ({ id, title }))} start={said('text').replace(/https?:\/\/\S+/g, '').trim()} from={link?.url} />
     </div>
   );

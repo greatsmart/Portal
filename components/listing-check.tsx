@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { decideListing, sendPapers } from '@/app/actions';
+import { answerPostCheck, decideListing, decidePost, sendPapers } from '@/app/actions';
 import type { Category } from '@/lib/catalog';
 import { PAPERS, type MyCheck } from '@/lib/identity';
 import { upload } from '@/lib/upload';
@@ -65,20 +65,41 @@ export function WaitingListing({ id, category, check }: { id: string; category: 
   );
 }
 
+/** The same for an update, a reel or a request. */
+export function WaitingPost({ id, check, what }: { id: string; check: Pick<MyCheck, 'status' | 'note'>; what: 'post' | 'request' }) {
+  const waiting = check.status === 'waiting';
+  return (
+    <section className="check-box" aria-labelledby="check-head">
+      <h2 id="check-head">{waiting ? `Your ${what} is being reviewed` : HEADS[check.status].replace('post', what)}</h2>
+      <p>{waiting ? `Your account is fine. Only you can see this ${what} until a person on our team has looked at it.` : 'Your account is fine. Here is what our team wrote:'}</p>
+      {!waiting && <>
+        <blockquote>{check.note}</blockquote>
+        <ActionForm action={answerPostCheck} className="stack" clearWhenDone>
+          <input type="hidden" name="id" value={id} />
+          <label className="field"><span className="label">Your answer</span><textarea name="words" rows={2} minLength={5} maxLength={500} required /></label>
+          <Submit>Send it again</Submit>
+        </ActionForm>
+        <p className="quiet">To change the words or photos, delete this {what} and make a new one.</p>
+      </>}
+    </section>
+  );
+}
+
 /** The team's answer. Saying no needs a reason, because the seller reads it. */
-export function DecideListing({ id, ready }: { id: string; ready: boolean }) {
+export function Decide({ id, ready = true, post = false }: { id: string; ready?: boolean; post?: boolean }) {
+  const action = post ? decidePost : decideListing;
   return (
     <div className="stack">
-      {ready ? <ActionForm action={decideListing}><input type="hidden" name="id" value={id} /><input type="hidden" name="answer" value="approve" /><Submit>Approve and show it</Submit></ActionForm>
+      {ready ? <ActionForm action={action}><input type="hidden" name="id" value={id} /><input type="hidden" name="answer" value="approve" /><Submit>Approve and show it</Submit></ActionForm>
         : <p className="notice notice-bad">You can’t approve this before you have confirmed who the seller is.</p>}
-      <ActionForm action={decideListing} className="stack">
+      <ActionForm action={action} className="stack">
         <input type="hidden" name="id" value={id} />
-        <label className="field"><span className="label">What should the seller do, or why not?</span><textarea name="words" rows={3} minLength={5} maxLength={500} required /></label>
+        <label className="field"><span className="label">What should they do, or why not?</span><textarea name="words" rows={3} minLength={5} maxLength={500} required /></label>
         <fieldset className="choice"><legend className="sr">Your answer</legend>
           <label className="tick"><input type="radio" name="answer" value="more" defaultChecked /> <span>Ask for more</span></label>
           <label className="tick"><input type="radio" name="answer" value="refuse" /> <span>Say no for now</span></label>
         </fieldset>
-        <Submit className="button button-quiet">Send to the seller</Submit>
+        <Submit className="button button-quiet">Send this answer</Submit>
       </ActionForm>
     </div>
   );

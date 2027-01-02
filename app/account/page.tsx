@@ -10,7 +10,7 @@ import { ListingGrid, RequestList } from '@/components/posts';
 import { Price } from '@/components/price';
 import { SaveButton } from '@/components/reactions';
 import { plural } from '@/lib/catalog';
-import { findRequests, myDeals, getFeed, myReport, mySearches, listingsBy, requestsBy, savedCount, teamAccess } from '@/lib/data';
+import { findRequests, myDeals, getFeed, myReport, mySearches, listingsBy, myHiddenPosts, requestsBy, savedCount, teamAccess } from '@/lib/data';
 import { requireMe } from '@/lib/guard';
 import { HELP } from '@/lib/menu';
 import { placeOf } from '@/lib/places';
@@ -20,10 +20,10 @@ export const metadata: Metadata = { title: 'You' };
 
 export default async function Account() {
   const person = await requireMe('/account');
-  const [listings, requests, matching, team, saved, total, deals, searches, report] = await Promise.all([
+  const [listings, requests, matching, team, saved, total, deals, searches, report, hidden] = await Promise.all([
     listingsBy(person.id, true), requestsBy(person.id),
     person.trades.length ? findRequests({ categories: person.trades, country: person.country ?? undefined }, 5) : null, teamAccess(),
-    getFeed({ saved: true }), savedCount(), myDeals(), mySearches(), myReport(),
+    getFeed({ saved: true }), savedCount(), myDeals(), mySearches(), myReport(), myHiddenPosts(person.id),
   ]);
   const helpful = matching?.items.filter((r) => r.buyer_id !== person.id) ?? [];
   const kept = saved.items.flatMap((post) => { const listing = post.listing ?? post.tagged; return listing ? [{ post, listing }] : []; }).slice(0, 3);
@@ -78,6 +78,12 @@ export default async function Account() {
         <div className="section-head"><h2>Your requests</h2><Link href="/requests/new">Post a request</Link></div>
         {requests.length ? <RequestList items={requests} /> : <p className="empty">You haven’t asked for anything yet.</p>}
       </section>
+      {hidden.length > 0 && (
+        <section>
+          <h2>Updates and reels that aren’t showing</h2>
+          <ul className="inbox">{hidden.map((p) => <li key={p.id}><div><Link href={`/p/${p.id}`}>{p.body.slice(0, 80) || (p.video ? 'Reel' : 'Photo post')}</Link></div></li>)}</ul>
+        </section>
+      )}
       <nav className="groups" aria-label="Rules and privacy"><details className="group group-more"><summary>Rules, privacy and deleting your account</summary><PlaceList items={HELP} /></details></nav>
       {isLive && <form action={signOut}><button className="button button-quiet">Sign out</button></form>}
     </div>

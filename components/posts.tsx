@@ -72,7 +72,7 @@ export function RequestList({ items, near = false, small = false }: { items: Buy
     <ul className="wants">
       {items.map((r) => (
         <li key={r.id} data-tone={wantTone(r.category)}>
-          <p className="ask-top"><span className="ask-mark">{r.status === 'open' ? 'Request' : r.status === 'closed' ? 'Closed' : 'Hidden by Portal'}</span><strong>{budget(r)}</strong></p>
+          <p className="ask-top"><span className="ask-mark">{r.status === 'open' ? 'Request' : r.status === 'closed' ? 'Closed' : 'Not showing'}</span><strong>{budget(r)}</strong></p>
           <h3><Link href={`/requests/${r.id}`}>{r.title}</Link></h3>
           {r.details && <p className="wants-details">{r.details}</p>}
           <div className="wants-foot">

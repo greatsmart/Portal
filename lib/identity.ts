@@ -19,6 +19,7 @@ export type ReviewQueue = {
   identities: { id: string; name: string; handle: string; sent_at: string }[];
   flags: { id: string; kind: string; detail: string; created_at: string; name: string; handle: string }[];
   listings: { id: string; title: string; category: Category; sent_at: string; papers: number; risky: boolean; name: string; handle: string; known: boolean; identity: string }[];
+  posts: { id: string; kind: 'update' | 'request'; video: boolean; words: string; sent_at: string; name: string; handle: string; place: boolean }[];
   payments: { id: string; amount: number; currency: string; created_at: string; name: string; handle: string }[];
   passed: { title: string; step: string; reasons: string[]; at: string; name: string; handle: string }[];
 };
@@ -29,6 +30,8 @@ export type ListingCheck = {
   status: MyCheck['status']; note: string; reply: string; papers: string[]; sent_at: string; shown_before: boolean; risky: boolean; known: boolean; identity: string;
   joined: string; approved: number; refused: number; copies: number;
 };
+/** An update, reel or request that waits. `place` means the words seem to offer a home, land or a car. */
+export type PostCheck = { status: MyCheck['status']; note: string; reply: string; sent_at: string; joined: string; place: boolean; approved: number };
 /** The papers that show someone may offer this. */
 export const PAPERS: Partial<Record<Category, string>> = {
   homes_rent: 'A paper that shows the home is yours, or a signed letter from the owner that lets you rent it out.',

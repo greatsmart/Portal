@@ -1050,3 +1050,84 @@ test('three real members hide a post until the team looks, and new accounts can�
   for (const who of people.slice(0, 3)) assert.ifError((await report(who, { post_id: update!.id })).error);
   refused(await guest.from('posts').select('id').eq('id', update!.id));
 });
+
+const postCheck = async (who: Someone, id: string) => (await who.db.rpc('my_post_check', { post: id }).maybeSingle()).data as { status: string; note: string } | null;
+const judge = (who: Someone, id: string, answer: string, words = '') => who.db.rpc('decide_post', { post: id, answer, words });
+const seen = async (id: string) => (await guest.from('posts').select('id').eq('id', id)).data?.length === 1;
+const say = async (who: Someone, body: string, extra = {}) => {
+  const { data, error } = await who.db.from('posts').insert({ body, ...extra }).select('id').single();
+  assert.ifError(error);
+  return data!.id as string;
+};
+const want = async (who: Someone, title: string, details = '') => {
+  const { data, error } = await who.db.from('requests').insert({ category: 'homes_rent', title, details, country: 'NG', city: 'Port Harcourt', currency: 'NGN' }).select('id').single();
+  assert.ifError(error);
+  return { id: data!.id as string, post: sql(`select id from public.posts where request_id = '${data!.id}'`) };
+};
+
+test('a new person’s updates and requests wait too, and no road goes round it', () => checking(async () => {
+  const me = await join('New poster');
+  const friend = await join('Tagged friend');
+  const handle = sql(`select handle from public.profiles where id = '${friend.id}'`);
+  const first = await say(me, `Finished a wig today @${handle}`);
+  assert.equal(await seen(first), false);
+  refused(await buyer.db.from('posts').select('id').eq('id', first));
+  assert.equal((await postCheck(me, first))?.status, 'waiting');
+  assert.equal(await postCheck(buyer, first), null);
+  const told = () => sql(`select count(*) from public.alerts where user_id = '${friend.id}' and kind = 'mention'`);
+  assert.equal(told(), '0');
+  for (const rpc of ['post_queue', 'open_post_check']) refused(await me.db.rpc(rpc, rpc === 'post_queue' ? {} : { post: first }));
+  refused(await judge(me, first, 'approve'));
+  refused(await guest.rpc('post_queue'));
+  await act(team, 'hide_post', first, false);
+  assert.equal(await seen(first), false, 'the show button can’t skip the check');
+
+  const request = await want(me, 'Two-bedroom flat in Woji');
+  refused(await guest.from('requests').select('id').eq('id', request.id));
+  refused(await me.db.from('requests').update({ status: 'open' }).eq('id', request.id).select('id'));
+  await act(team, 'hide_request', request.id, false);
+  assert.equal(await seen(request.post), false);
+  const queue = (await team.db.rpc('post_queue')).data as { id: string; kind: string }[];
+  assert.ok(queue.some((p) => p.id === first) && queue.some((p) => p.id === request.post && p.kind === 'request'));
+
+  assert.equal((await judge(team, first, 'more')).error?.hint, 'say_why');
+  assert.ifError((await judge(team, first, 'more', 'Who made this wig?')).error);
+  assert.deepEqual(await postCheck(me, first), { status: 'more', note: 'Who made this wig?' });
+  refused(await buyer.db.rpc('answer_post_check', { post: first, words: 'Me' }));
+  assert.ifError((await me.db.rpc('answer_post_check', { post: first, words: 'I made it' })).error);
+  assert.ifError((await judge(team, first, 'approve')).error);
+  assert.equal(await seen(first), true);
+  assert.equal(told(), '1');
+  refused(await judge(team, first, 'approve'));
+  assert.ifError((await judge(team, request.post, 'approve')).error);
+  assert.equal((await guest.from('requests').select('status').eq('id', request.id).single()).data?.status, 'open');
+  assert.equal(await seen(request.post), true);
+  assert.ifError((await judge(team, await say(me, 'My third post'), 'approve')).error);
+
+  // Trusted for everyday posts now, but not for homes, silent videos or listings.
+  assert.equal(await seen(await say(me, 'New braids this week, come and see')), true);
+  assert.equal(await seen((await want(me, 'Self contain near UNIPORT', 'I need it before school opens.')).post), true);
+  assert.equal(await seen(await say(me, 'Clean 2 bedroom flat for rent, call me')), false);
+  assert.equal(await seen((await want(me, 'Flat in Woji', 'I have a flat, WhatsApp me')).post), false);
+  assert.equal(await seen(await say(me, '🔥', { video: `${me.id}/a.mp4`, poster: `${me.id}/a.webp` })), false);
+  assert.equal(await shown(await post(me, repair)), false, 'updates don’t count towards listings');
+}));
+
+test('people we know post updates freely, and a post taken down stops counting', () => checking(async () => {
+  const known = await join('Known agent');
+  await act(team, 'check_seller', known.id);
+  const reel = await say(known, 'House for sale in GRA, call me', { video: `${known.id}/a.mp4`, poster: `${known.id}/a.webp` });
+  assert.equal(await seen(reel), true);
+  const me = await join('Soon refused');
+  const id = await say(me, 'Nails today');
+  assert.ifError((await judge(team, id, 'approve')).error);
+  const count = () => sql(`select count(*) from private.approved_posts where seller_id = '${me.id}'`);
+  assert.equal(count(), '1');
+  await act(team, 'hide_post', id);
+  assert.equal(count(), '0');
+  await act(team, 'hide_post', id, false);
+  assert.equal(await seen(id), true);
+  const second = await say(me, 'Waiting post');
+  assert.ifError((await me.db.from('posts').delete().eq('id', second)).error);
+  assert.equal(sql(`select count(*) from private.post_checks where post_id = '${second}'`), '0');
+}));

@@ -8,7 +8,7 @@ const why = (reasons: string[]) => reasons.map((r) => REASONS[r] ?? r).join('. '
 
 /** What waits for a person: held deals and payments, identity checks and flags. Nothing here has locked anyone out. */
 export function Review({ queue }: { queue: ReviewQueue }) {
-  const { deals, listings, identities, flags, payments, passed } = queue;
+  const { deals, listings, posts, identities, flags, payments, passed } = queue;
   return (
     <>
       <section className="section">
@@ -20,6 +20,16 @@ export function Review({ queue }: { queue: ReviewQueue }) {
             <p className="quiet">Sent {timeAgo(l.sent_at)}</p></div>
             <Link className="button button-quiet" href={`/team/listing/${l.id}`} prefetch={false}>Check it</Link></li>
         ))}</ul> : <p className="empty">No listings are waiting.</p>}
+      </section>
+      <section className="section">
+        <h2>New updates, reels and requests to check</h2>
+        {posts.length ? <ul className="queue">{posts.map((p) => (
+          <li key={p.id}><div>
+            <p><strong>{p.kind === 'request' ? 'Request' : p.video ? 'Reel' : 'Update'}</strong>: {p.words || 'No words'}</p>
+            <p>From <Link href={`/u/${p.handle}`}>{p.name}</Link>.{p.place && ' It may be offering a home, land or a car.'}</p>
+            <p className="quiet">Sent {timeAgo(p.sent_at)}</p></div>
+            <Link className="button button-quiet" href={`/team/post/${p.id}`} prefetch={false}>Check it</Link></li>
+        ))}</ul> : <p className="empty">Nothing is waiting.</p>}
       </section>
       <section className="section">
         <h2>Deals on hold</h2>
